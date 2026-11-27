@@ -11,16 +11,20 @@ export function PlatformSection() {
     <div className="container">
       <Reveal className="section-heading centered platform-heading">
         <span className="kicker">VANT PLATFORM</span>
-        <h2>Inteligência comercial que transforma dados em decisões e decisões em <span>execução.</span></h2>
-        <p>A VANT Platform conecta Revenue Intelligence, AI Agents e Automation Engine para interpretar a operação comercial, identificar oportunidades e apoiar a execução dos próximos passos.</p>
+        <h2>Pare de perder leads entre planilhas, CRM e <span>WhatsApp.</span></h2>
+        <p>Sua operação comercial precisa saber quem abordar, qual oportunidade priorizar e quando agir.</p>
+        <p>A VANT Platform conecta CRM, WhatsApp, inteligência artificial e automações para centralizar conversas, recuperar oportunidades e dar clareza ao próximo passo comercial.</p>
+        <p><strong>Conversas centralizadas. Resumos com IA. Oportunidades sob controle.</strong></p>
+        <div className="button-row"><a className="button" href="#platform-modulos">Conhecer a plataforma</a><a className="button button-ghost" href="#platform-demo">Ver demonstração</a></div>
+        <p><small>CRM + WhatsApp Relationship Inbox + Revenue Intelligence + AI Agents + Automation Engine.</small></p>
       </Reveal>
 
-      <Reveal className="platform-interface">
+      <div id="platform-demo"><Reveal className="platform-interface">
         <div className="platform-interface-bar"><span /><span /><span /><strong>VANT PLATFORM</strong><small>INTERFACE DEMONSTRATIVA</small></div>
         <img src="/images/vant-platform-dashboard.jpg" alt="Dashboard da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
-      </Reveal>
+      </Reveal></div>
 
-      <div className="platform-capabilities">
+      <div id="platform-modulos" className="platform-capabilities">
         {capabilities.map(([number, title, description]) => <Reveal className="platform-capability" key={number}>
           <div className="platform-capability-top"><span>{number}</span><i aria-hidden="true">↗</i></div>
           <h3>{title}</h3>

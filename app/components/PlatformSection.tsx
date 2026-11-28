@@ -1,4 +1,5 @@
 import { Reveal } from "./Reveal";
+import { PlatformModuleDemo } from "./PlatformModuleDemo";
 
 const modules = [
   {
@@ -12,7 +13,8 @@ const modules = [
       "Classificação e prioridade de leads.",
       "Alertas para oportunidades sem movimentação."
     ],
-    "demo": "pipeline com negócios por etapa, responsável, valor e alerta de negociação parada."
+    "demo": "pipeline com negócios por etapa, responsável, valor e alerta de negociação parada.",
+    "demoKind": "pipeline" as const
   },
   {
     "title": "WhatsApp Relationship Inbox",
@@ -25,7 +27,8 @@ const modules = [
       "Identificação de assuntos e oportunidades.",
       "Próximas ações e acompanhamento."
     ],
-    "demo": "caixa de entrada com conversas, resumo gerado por IA e sugestão de follow-up."
+    "demo": "caixa de entrada com conversas, resumo gerado por IA e sugestão de follow-up.",
+    "demoKind": "inbox" as const
   },
   {
     "title": "Lead Intelligence",
@@ -38,7 +41,8 @@ const modules = [
       "Qualificação e classificação.",
       "Preparação de abordagens."
     ],
-    "demo": "lista de empresas com nível de aderência, decisores identificados e prioridade de abordagem."
+    "demo": "lista de empresas com nível de aderência, decisores identificados e prioridade de abordagem.",
+    "demoKind": "leads" as const
   },
   {
     "title": "AI Agents",
@@ -50,7 +54,8 @@ const modules = [
       "Deal Intelligence: análise de negociações e riscos.",
       "Customer Intelligence: leitura de histórico e oportunidades na base."
     ],
-    "demo": "painel de agentes com tarefa solicitada, análise produzida e ação recomendada."
+    "demo": "painel de agentes com tarefa solicitada, análise produzida e ação recomendada.",
+    "demoKind": "agents" as const
   },
   {
     "title": "Revenue Intelligence",
@@ -63,7 +68,8 @@ const modules = [
       "Identificação de gargalos.",
       "Recomendações de prioridade."
     ],
-    "demo": "dashboard com indicadores, gargalos identificados e recomendações da IA."
+    "demo": "dashboard com indicadores, gargalos identificados e recomendações da IA.",
+    "demoKind": "revenue" as const
   },
   {
     "title": "Automation Engine",
@@ -76,7 +82,8 @@ const modules = [
       "Atualizações de CRM.",
       "Fluxos com condições e etapas."
     ],
-    "demo": "fluxo mostrando um novo lead entrando, sendo classificado, atribuído a um vendedor e gerando uma tarefa de acompanhamento."
+    "demo": "fluxo mostrando um novo lead entrando, sendo classificado, atribuído a um vendedor e gerando uma tarefa de acompanhamento.",
+    "demoKind": "automation" as const
   }
 ];
 
@@ -89,8 +96,31 @@ const operationProblems = [
   ["Gestão sem contexto", "relatórios mostram números, mas não deixam claro o que precisa ser feito."],
 ];
 
-export function PlatformSection() {
-  return <section id="platform" className="section-dark section-pad platform-section platform-area">
+const audiences = [
+  ["Lideranças comerciais", "Para quem precisa enxergar o pipeline, os riscos e as prioridades sem depender de relatórios dispersos."],
+  ["Times de vendas", "Para equipes que precisam organizar conversas, follow-ups e próximos passos em uma rotina única."],
+  ["Operações B2B", "Para empresas com ciclos consultivos, múltiplos decisores e necessidade de contexto em cada oportunidade."],
+  ["Empresas em crescimento", "Para operações que já vendem e precisam ganhar controle, capacidade e previsibilidade para escalar."],
+];
+
+const plans = [
+  { name: "Essencial", label: "ORGANIZAR", description: "Estruture a base da operação e concentre o acompanhamento comercial.", features: ["CRM & Pipeline", "Lead Intelligence", "Painéis essenciais"] },
+  { name: "Growth", label: "CONECTAR", description: "Conecte relacionamento, execução e automações no dia a dia do time.", features: ["Tudo do Essencial", "WhatsApp Relationship Inbox", "Automation Engine"], featured: true },
+  { name: "Intelligence", label: "EVOLUIR", description: "Transforme os dados da operação em prioridades, análises e ações assistidas.", features: ["Tudo do Growth", "AI Agents", "Revenue Intelligence"] },
+  { name: "Sob medida", label: "PERSONALIZAR", description: "Combine módulos, integrações e regras específicas para sua operação.", features: ["Escopo modular", "Integrações personalizadas", "Implantação assistida"] },
+];
+
+const faqs = [
+  ["A VANT Platform substitui o CRM que minha empresa já usa?", "Não necessariamente. A plataforma pode centralizar a operação ou se conectar às ferramentas existentes, conforme o cenário e os conectores disponíveis."],
+  ["É possível começar por apenas um módulo?", "Sim. A implantação pode ser modular, priorizando o gargalo mais importante e ampliando a operação conforme a necessidade."],
+  ["A inteligência artificial executa ações sem supervisão?", "Os níveis de automação e supervisão são definidos na configuração. Ações sensíveis podem exigir revisão e aprovação humana."],
+  ["Quanto tempo leva para implantar?", "O prazo depende do escopo, das integrações e da qualidade dos dados existentes. O diagnóstico inicial define uma estimativa realista."],
+  ["A plataforma funciona para qualquer empresa?", "Ela foi desenhada principalmente para operações comerciais B2B que já possuem processo de vendas e precisam de mais controle, contexto e capacidade de execução."],
+  ["Como é definido o investimento?", "O investimento varia conforme módulos, número de usuários, integrações e nível de implantação. A recomendação é apresentada depois do diagnóstico da operação."],
+];
+
+export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
+  return <section id="platform" hidden={hidden} className="section-dark section-pad platform-section platform-area">
     <div className="container">
       <Reveal className="section-heading centered platform-heading">
         <span className="kicker">VANT PLATFORM</span>
@@ -109,6 +139,9 @@ export function PlatformSection() {
         <a className="button button-small button-ghost" href="#platform-modulos">Módulos</a>
         <a className="button button-small button-ghost" href="#platform-execucao">Da informação à execução</a>
         <a className="button button-small button-ghost" href="#platform-integracoes">Integrações</a>
+        <a className="button button-small button-ghost" href="#platform-publico">Para quem é</a>
+        <a className="button button-small button-ghost" href="#platform-planos">Planos</a>
+        <a className="button button-small button-ghost" href="#platform-faq">FAQ</a>
       </nav>
 
       <section id="platform-problema" aria-labelledby="platform-problema-titulo">
@@ -162,13 +195,17 @@ export function PlatformSection() {
           <p>Explore os recursos da VANT Platform e veja como eles trabalham juntos.</p>
         </Reveal>
         <div className="platform-capabilities">
-          {modules.map(({ title, headline, description, features, demo }) => (
-            <Reveal className="platform-capability" key={title}>
-              <h4>{title}</h4>
-              <p><strong>{headline}</strong></p>
-              <p>{description}</p>
-              <ul>{features.map(feature => <li key={feature}>{feature}</li>)}</ul>
-              <p><strong>Exemplo ilustrativo:</strong> {demo}</p>
+          {modules.map(({ title, headline, description, features, demo, demoKind }, index) => (
+            <Reveal className="platform-module" key={title}>
+              <div className="platform-module-copy">
+                <span className="platform-module-index">MÓDULO 0{index + 1}</span>
+                <h4>{title}</h4>
+                <p><strong>{headline}</strong></p>
+                <p>{description}</p>
+                <ul>{features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+                <p className="platform-demo-caption"><strong>Exemplo ilustrativo:</strong> {demo}</p>
+              </div>
+              <PlatformModuleDemo kind={demoKind} />
             </Reveal>
           ))}
         </div>
@@ -203,7 +240,45 @@ export function PlatformSection() {
         </Reveal>
       </section>
 
-      <Reveal className="platform-cta-wrap"><a className="button" href="#diagnostico">Conhecer a VANT Platform <span className="arrow" aria-hidden="true">→︎</span></a></Reveal>
+      <section id="platform-publico" className="platform-subsection" aria-labelledby="platform-publico-titulo">
+        <Reveal className="section-heading centered platform-heading">
+          <span className="kicker">PARA QUEM É</span>
+          <h3 id="platform-publico-titulo">Para operações que precisam transformar mais informação em <span>execução.</span></h3>
+          <p>A VANT Platform foi criada para empresas B2B que já possuem uma operação comercial e querem ganhar controle, contexto e capacidade de crescimento.</p>
+        </Reveal>
+        <div className="platform-audience-grid">
+          {audiences.map(([title, description], index) => <Reveal className="platform-audience-card" key={title}><span>0{index + 1}</span><h4>{title}</h4><p>{description}</p></Reveal>)}
+        </div>
+        <Reveal className="platform-fit-note"><strong>Faz mais sentido quando</strong><span>há volume de oportunidades, mais de uma pessoa envolvida nas vendas e informações espalhadas entre ferramentas.</span></Reveal>
+      </section>
+
+      <section id="platform-planos" className="platform-subsection" aria-labelledby="platform-planos-titulo">
+        <Reveal className="section-heading centered platform-heading">
+          <span className="kicker">PLANOS E INVESTIMENTO</span>
+          <h3 id="platform-planos-titulo">Comece pelo que mais limita sua operação hoje.</h3>
+          <p>Os módulos podem ser combinados de acordo com o estágio, o tamanho do time e as integrações necessárias.</p>
+        </Reveal>
+        <div className="platform-plans-grid">
+          {plans.map(plan => <Reveal className={`platform-plan ${plan.featured ? "is-featured" : ""}`} key={plan.name}>
+            <span>{plan.label}</span><h4>{plan.name}</h4><p>{plan.description}</p>
+            <ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+            <a href="#diagnostico">Solicitar diagnóstico <span aria-hidden="true">→</span></a>
+          </Reveal>)}
+        </div>
+        <Reveal className="platform-investment-note"><span>INVESTIMENTO SOB DIAGNÓSTICO</span><p>O valor é definido conforme módulos, usuários, integrações e nível de implantação. Você recebe uma recomendação de escopo antes de contratar.</p></Reveal>
+      </section>
+
+      <section id="platform-faq" className="platform-subsection" aria-labelledby="platform-faq-titulo">
+        <Reveal className="section-heading centered platform-heading"><span className="kicker">FAQ E PRÓXIMO PASSO</span><h3 id="platform-faq-titulo">Antes de conectar sua operação, esclareça o essencial.</h3></Reveal>
+        <div className="platform-faq-list">
+          {faqs.map(([question, answer], index) => <details key={question}><summary><span>0{index + 1}</span>{question}<i aria-hidden="true">+</i></summary><p>{answer}</p></details>)}
+        </div>
+        <Reveal className="platform-final-cta">
+          <span className="kicker">VANT PLATFORM</span><h3>Descubra quais módulos fazem sentido para sua operação.</h3><p>Comece com um diagnóstico dos gargalos, das ferramentas atuais e das prioridades comerciais.</p>
+          <div className="button-row"><a className="button" href="#diagnostico">Diagnosticar minha operação <span className="arrow" aria-hidden="true">→︎</span></a><a className="button button-ghost" href="#platform-demo">Rever demonstração</a></div>
+        </Reveal>
+      </section>
+
     </div>
   </section>;
 }

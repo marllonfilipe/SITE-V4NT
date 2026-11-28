@@ -33,9 +33,11 @@ test("renders Platform and Academy as separate areas of the home page", async ()
   const academy = html.indexOf('academy-page-embedded', home);
   const platform = html.indexOf('<section id="platform"', academy);
   assert.ok(home >= 0 && intro > home && academy > intro && platform > academy);
+  assert.match(html.slice(platform, platform + 100), /\shidden(?:="")?\s/);
+  assert.match(html, /href="#platform-apresentacao">VANT Platform/);
   const introSection = html.slice(intro).split("</section>", 1)[0];
   assert.match(introSection, /vant-platform-dashboard\.jpg/);
-  assert.match(introSection, /href="#platform">Conheça a VANT Platform/);
+  assert.doesNotMatch(introSection, /href="#platform"/);
   assert.match(html, /href="#academy-inicio"/);
   assert.match(html, /href="#platform"/);
 
@@ -43,7 +45,7 @@ test("renders Platform and Academy as separate areas of the home page", async ()
     /<nav[^>]*aria-label="Seções da VANT Platform"[^>]*>[\s\S]*?<\/nav>/,
   )?.[0];
   assert.ok(navigation);
-  for (const id of ["platform", "platform-problema", "platform-demo", "platform-modulos", "platform-execucao", "platform-integracoes"]) {
+  for (const id of ["platform", "platform-problema", "platform-demo", "platform-modulos", "platform-execucao", "platform-integracoes", "platform-publico", "platform-planos", "platform-faq"]) {
     assert.ok(navigation.includes('href="#' + id + '"'));
     assert.equal(html.split('id="' + id + '"').length - 1, 1);
   }
@@ -57,4 +59,39 @@ test("renders the six approved modules inside the Platform area", async () => {
     assert.ok(modules.includes("<h4>" + title + "</h4>"));
   }
   assert.equal(modules.split("Exemplo ilustrativo:").length - 1, 6);
+  assert.equal(modules.split('class="module-demo ').length - 1, 6);
+  for (const label of ["pipeline comercial", "caixa de relacionamento", "inteligência de leads", "painel de agentes", "inteligência de receita", "fluxo de automação comercial"]) {
+    assert.match(modules, new RegExp(`aria-label="[^"]*${label}`, "i"));
+  }
+});
+
+test("renders Platform sections 07 to 09 with plans, FAQ and final action", async () => {
+  const html = await (await render()).text();
+  const audience = html.indexOf('id="platform-publico"');
+  const plans = html.indexOf('id="platform-planos"');
+  const faq = html.indexOf('id="platform-faq"');
+  assert.ok(audience >= 0 && plans > audience && faq > plans);
+
+  const plansSection = html.slice(plans, faq);
+  for (const plan of ["Essencial", "Growth", "Intelligence", "Sob medida"]) {
+    assert.ok(plansSection.includes(`<h4>${plan}</h4>`));
+  }
+  assert.equal(plansSection.split("Solicitar diagnóstico").length - 1, 4);
+
+  const faqSection = html.slice(faq);
+  assert.equal(faqSection.split("<details>").length - 1, 6);
+  assert.match(faqSection, /Descubra quais módulos fazem sentido para sua operação/);
+  assert.match(faqSection, /href="#diagnostico">Diagnosticar minha operação/);
+});
+
+test("keeps the approved Arrancada and Engrenagem source copy", async () => {
+  const html = await (await render()).text();
+  assert.match(html, /<h3>Arrancada<\/h3>/);
+  assert.match(html, /pesquisa de contas e abordagens personalizadas, posts de LinkedIn e propostas prontas depois da call/);
+  assert.match(html, /Rotinas de prospecção, LinkedIn e propostas rodando com IA no dia a dia do time/);
+  assert.match(html, /Quero%20conhecer%20a%20Arrancada/);
+  assert.match(html, /<h3>Engrenagem<\/h3>/);
+  assert.match(html, /Conecta e-mail, WhatsApp, CRM e LinkedIn em fluxos automáticos/);
+  assert.match(html, /Fluxos conectados da prospecção ao fechamento, com menos dependência de trabalho manual/);
+  assert.match(html, /Quero%20conhecer%20a%20Engrenagem/);
 });

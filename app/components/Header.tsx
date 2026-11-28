@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { academyEntry, academyRegistration } from "../academy/paths";
 
-const sectionLinks = [["Soluções", "#solucoes"], ["VANT Platform", "#platform"], ["Como funciona", "#metodo"], ["Cases", "#cases"], ["Sobre", "#sobre"]] as const;
+const sectionLinks = [["Soluções", "#solucoes"], ["VANT Platform", "#platform-apresentacao"], ["Como funciona", "#metodo"], ["Cases", "#cases"], ["Sobre", "#sobre"]] as const;
 const academyAnchor = "#academy-inicio";
 
 function AcademyAccessActions({ onClick }: { onClick?: () => void }) {
@@ -24,7 +24,7 @@ export function Header({ academy = false }: { academy?: boolean }) {
     const onScroll = () => setScrolled(window.scrollY > 24);
     const syncArea = () => {
       setAcademySelected(Boolean(document.querySelector(".academy-page-embedded :target")));
-      setPlatformSelected(Boolean(document.querySelector(".platform-area:target, .platform-area :target")));
+      setPlatformSelected(Boolean(document.querySelector(".platform-section:target")));
     };
     const sections = ["inicio", ...sectionLinks.map(([, href]) => href.slice(1))].map(id => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     const observer = new IntersectionObserver(entries => {

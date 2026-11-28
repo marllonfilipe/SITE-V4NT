@@ -28,7 +28,6 @@ export function PlatformHomeSection() {
         </Reveal>)}
       </div>
 
-      <Reveal className="platform-cta-wrap"><a className="button" href="#platform">Conheça a VANT Platform <span className="arrow" aria-hidden="true">→︎</span></a></Reveal>
     </div>
   </section>;
 }

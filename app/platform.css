@@ -1,3 +1,20 @@
+.platform-section:not(:target):not(:has(:target)),
+.institutional-content:has(~ .platform-section:is(:target, :has(:target))) {
+  display: none;
+}
+
+.platform-section [id] {
+  scroll-margin-top: 84px;
+}
+
+.platform-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-block: 1.5rem;
+}
+
 .platform-section {
   position: relative;
   overflow: hidden;

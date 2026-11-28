@@ -28,6 +28,13 @@ export function PlatformSection() {
         <p><small>CRM + WhatsApp Relationship Inbox + Revenue Intelligence + AI Agents + Automation Engine.</small></p>
       </Reveal>
 
+      <nav className="platform-navigation" aria-label="Seções da VANT Platform">
+        <a className="button button-small button-ghost" href="#platform">Visão geral</a>
+        <a className="button button-small button-ghost" href="#platform-problema">Problemas que resolve</a>
+        <a className="button button-small button-ghost" href="#platform-demo">VANT AI em ação</a>
+        <a className="button button-small button-ghost" href="#platform-modulos">Módulos</a>
+      </nav>
+
       <section id="platform-problema" aria-labelledby="platform-problema-titulo">
         <Reveal className="section-heading centered platform-heading">
           <h3 id="platform-problema-titulo">Quantas oportunidades sua empresa perde porque ninguém acompanha o próximo passo?</h3>

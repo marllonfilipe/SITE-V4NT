@@ -124,6 +124,29 @@
   transition: border-color .25s ease, background .25s ease, transform .25s ease;
 }
 
+#platform-problema {
+  margin-block: clamp(2rem, 5vw, 4rem);
+}
+
+#platform-problema h3 {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+
+.platform-problems {
+  margin-bottom: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-problems > li {
+  min-height: 0;
+}
+
+.platform-problems strong {
+  color: #fff;
+}
+
 .platform-capability:hover {
   border-color: rgba(255, 122, 0, .6);
   background: #17191d;

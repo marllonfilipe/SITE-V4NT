@@ -33,6 +33,8 @@ export function PlatformSection() {
         <a className="button button-small button-ghost" href="#platform-problema">Problemas que resolve</a>
         <a className="button button-small button-ghost" href="#platform-demo">VANT AI em ação</a>
         <a className="button button-small button-ghost" href="#platform-modulos">Módulos</a>
+        <a className="button button-small button-ghost" href="#platform-execucao">Da informação à execução</a>
+        <a className="button button-small button-ghost" href="#platform-integracoes">Integrações</a>
       </nav>
 
       <section id="platform-problema" aria-labelledby="platform-problema-titulo">
@@ -87,6 +89,35 @@ export function PlatformSection() {
           <p>{description}</p>
         </Reveal>)}
       </div>
+
+      <section id="platform-execucao" aria-labelledby="platform-execucao-titulo">
+        <Reveal className="platform-close">
+          <h3 id="platform-execucao-titulo">A inteligência não termina em um relatório. Ela gera o próximo passo.</h3>
+          <p>A VANT conecta o ciclo comercial em uma única jornada:</p>
+          <ol>
+            {["Identificar", "Qualificar", "Priorizar", "Executar", "Acompanhar", "Evoluir"].map(step => <li key={step}>{step}</li>)}
+          </ol>
+          <p>Uma oportunidade identificada pode ser qualificada pela IA, registrada no CRM, direcionada ao vendedor e acompanhada por alertas e automações.</p>
+          <p>O gestor acompanha o que está acontecendo. O time sabe o que fazer. A operação evolui com mais contexto.</p>
+          <p><strong>Não é apenas um CRM com inteligência artificial. É uma plataforma que conecta inteligência comercial e execução.</strong></p>
+        </Reveal>
+      </section>
+
+      <section id="platform-integracoes" aria-labelledby="platform-integracoes-titulo">
+        <Reveal className="platform-close">
+          <h3 id="platform-integracoes-titulo">Sua operação não precisa começar do zero.</h3>
+          <p>A VANT Platform foi pensada para se conectar às ferramentas e aos processos que sua empresa já utiliza.</p>
+          <ul>
+            <li>WhatsApp e canais de relacionamento.</li>
+            <li>E-mail e comunicação comercial.</li>
+            <li>Ferramentas de produtividade.</li>
+            <li>Sistemas de CRM e gestão.</li>
+            <li>APIs e webhooks para integrações personalizadas.</li>
+          </ul>
+          <p>A disponibilidade de cada integração depende dos conectores e da configuração contratada.</p>
+          <p><strong>Uma plataforma para centralizar o contexto comercial e reduzir a fragmentação entre ferramentas.</strong></p>
+        </Reveal>
+      </section>
 
       <Reveal className="platform-cta-wrap"><a className="button" href="#diagnostico">Conhecer a VANT Platform <span className="arrow" aria-hidden="true">→︎</span></a></Reveal>
     </div>

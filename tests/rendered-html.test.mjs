@@ -43,7 +43,7 @@ test("renders Platform and Academy as separate areas of the home page", async ()
     /<nav[^>]*aria-label="Seções da VANT Platform"[^>]*>[\s\S]*?<\/nav>/,
   )?.[0];
   assert.ok(navigation);
-  for (const id of ["platform", "platform-problema", "platform-demo", "platform-modulos"]) {
+  for (const id of ["platform", "platform-problema", "platform-demo", "platform-modulos", "platform-execucao", "platform-integracoes"]) {
     assert.ok(navigation.includes('href="#' + id + '"'));
     assert.equal(html.split('id="' + id + '"').length - 1, 1);
   }

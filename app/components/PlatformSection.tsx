@@ -1,9 +1,83 @@
 import { Reveal } from "./Reveal";
 
-const capabilities = [
-  ["01", "Revenue Intelligence", "Interpreta dados comerciais, evidencia gargalos e organiza recomendações para priorizar oportunidades."],
-  ["02", "AI Agents", "Apoiam pesquisa, qualificação, preparação de reuniões e follow-ups a partir do contexto da operação."],
-  ["03", "Automation Engine", "Conecta processos e ferramentas para transformar decisões em tarefas, notificações e fluxos operacionais."],
+const modules = [
+  {
+    "title": "CRM & Pipeline",
+    "headline": "Nenhuma oportunidade sem acompanhamento.",
+    "description": "Centralize empresas, contatos, negociações, responsáveis e histórico em um único ambiente.",
+    "features": [
+      "Pipeline visual.",
+      "Histórico de interações.",
+      "Etapas e responsáveis.",
+      "Classificação e prioridade de leads.",
+      "Alertas para oportunidades sem movimentação."
+    ],
+    "demo": "pipeline com negócios por etapa, responsável, valor e alerta de negociação parada."
+  },
+  {
+    "title": "WhatsApp Relationship Inbox",
+    "headline": "Todas as conversas comerciais em um só lugar.",
+    "description": "Centralize o relacionamento com leads e clientes, acompanhe o histórico e use IA para resumir conversas e identificar próximos passos.",
+    "features": [
+      "Caixa de entrada de relacionamento.",
+      "Histórico de conversas.",
+      "Resumos de IA.",
+      "Identificação de assuntos e oportunidades.",
+      "Próximas ações e acompanhamento."
+    ],
+    "demo": "caixa de entrada com conversas, resumo gerado por IA e sugestão de follow-up."
+  },
+  {
+    "title": "Lead Intelligence",
+    "headline": "Encontre quem tem potencial antes de gastar tempo prospectando.",
+    "description": "Pesquise empresas, identifique decisores e priorize contatos com maior aderência ao seu perfil de cliente ideal.",
+    "features": [
+      "Pesquisa de empresas.",
+      "Mapeamento de decisores.",
+      "Análise de aderência ao ICP.",
+      "Qualificação e classificação.",
+      "Preparação de abordagens."
+    ],
+    "demo": "lista de empresas com nível de aderência, decisores identificados e prioridade de abordagem."
+  },
+  {
+    "title": "AI Agents",
+    "headline": "Agentes especializados para executar tarefas comerciais.",
+    "description": "Use agentes de IA para pesquisar, qualificar, analisar e preparar ações dentro do contexto da operação.",
+    "features": [
+      "AI SDR: pesquisa e qualificação de oportunidades.",
+      "Sales Copilot: preparação de conversas e follow-ups.",
+      "Deal Intelligence: análise de negociações e riscos.",
+      "Customer Intelligence: leitura de histórico e oportunidades na base."
+    ],
+    "demo": "painel de agentes com tarefa solicitada, análise produzida e ação recomendada."
+  },
+  {
+    "title": "Revenue Intelligence",
+    "headline": "Descubra onde a operação perde oportunidades e o que precisa de atenção.",
+    "description": "Analise o desempenho comercial, identifique gargalos e priorize ações com base nos dados da operação.",
+    "features": [
+      "Análise do pipeline.",
+      "Oportunidades paradas.",
+      "Desempenho por etapa e vendedor.",
+      "Identificação de gargalos.",
+      "Recomendações de prioridade."
+    ],
+    "demo": "dashboard com indicadores, gargalos identificados e recomendações da IA."
+  },
+  {
+    "title": "Automation Engine",
+    "headline": "Pare de executar manualmente o que pode acontecer automaticamente.",
+    "description": "Conecte gatilhos, condições, tarefas e agentes para automatizar rotinas comerciais.",
+    "features": [
+      "Distribuição de leads.",
+      "Alertas e tarefas automáticas.",
+      "Cadências e follow-ups.",
+      "Atualizações de CRM.",
+      "Fluxos com condições e etapas."
+    ],
+    "demo": "fluxo mostrando um novo lead entrando, sendo classificado, atribuído a um vendedor e gerando uma tarefa de acompanhamento."
+  }
 ];
 
 const operationProblems = [
@@ -82,13 +156,23 @@ export function PlatformSection() {
         </Reveal>
       </section>
 
-      <div id="platform-modulos" className="platform-capabilities">
-        {capabilities.map(([number, title, description]) => <Reveal className="platform-capability" key={number}>
-          <div className="platform-capability-top"><span>{number}</span><i aria-hidden="true">↗</i></div>
-          <h3>{title}</h3>
-          <p>{description}</p>
-        </Reveal>)}
-      </div>
+      <section id="platform-modulos" aria-labelledby="platform-modulos-titulo">
+        <Reveal className="section-heading centered platform-heading">
+          <h3 id="platform-modulos-titulo">Tudo conectado. Cada módulo resolve uma parte da operação.</h3>
+          <p>Explore os recursos da VANT Platform e veja como eles trabalham juntos.</p>
+        </Reveal>
+        <div className="platform-capabilities">
+          {modules.map(({ title, headline, description, features, demo }) => (
+            <Reveal className="platform-capability" key={title}>
+              <h4>{title}</h4>
+              <p><strong>{headline}</strong></p>
+              <p>{description}</p>
+              <ul>{features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+              <p><strong>Exemplo ilustrativo:</strong> {demo}</p>
+            </Reveal>
+          ))}
+        </div>
+      </section>
 
       <section id="platform-execucao" aria-labelledby="platform-execucao-titulo">
         <Reveal className="platform-close">

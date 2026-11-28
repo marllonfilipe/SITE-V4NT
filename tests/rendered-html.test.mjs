@@ -48,3 +48,13 @@ test("renders Platform and Academy as separate areas of the home page", async ()
     assert.equal(html.split('id="' + id + '"').length - 1, 1);
   }
 });
+
+test("renders the six approved modules inside the Platform area", async () => {
+  const html = await (await render()).text();
+  const modules = html.match(/<section id="platform-modulos"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(modules);
+  for (const title of ["CRM &amp; Pipeline", "WhatsApp Relationship Inbox", "Lead Intelligence", "AI Agents", "Revenue Intelligence", "Automation Engine"]) {
+    assert.ok(modules.includes("<h4>" + title + "</h4>"));
+  }
+  assert.equal(modules.split("Exemplo ilustrativo:").length - 1, 6);
+});

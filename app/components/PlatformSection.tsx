@@ -16,7 +16,7 @@ const operationProblems = [
 ];
 
 export function PlatformSection() {
-  return <section id="platform" className="section-dark section-pad platform-section">
+  return <section id="platform" className="section-dark section-pad platform-section platform-area">
     <div className="container">
       <Reveal className="section-heading centered platform-heading">
         <span className="kicker">VANT PLATFORM</span>

@@ -24,7 +24,7 @@ export function Header({ academy = false }: { academy?: boolean }) {
     const onScroll = () => setScrolled(window.scrollY > 24);
     const syncArea = () => {
       setAcademySelected(Boolean(document.querySelector(".academy-page-embedded :target")));
-      setPlatformSelected(Boolean(document.querySelector(".platform-section:target, .platform-section :target")));
+      setPlatformSelected(Boolean(document.querySelector(".platform-area:target, .platform-area :target")));
     };
     const sections = ["inicio", ...sectionLinks.map(([, href]) => href.slice(1))].map(id => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     const observer = new IntersectionObserver(entries => {

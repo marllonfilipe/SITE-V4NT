@@ -29,9 +29,13 @@ test("renders Platform and Academy as separate areas of the home page", async ()
 
   const html = await response.text();
   const home = html.indexOf('class="institutional-content"');
+  const intro = html.indexOf('<section id="platform-apresentacao"', home);
   const academy = html.indexOf('academy-page-embedded', home);
   const platform = html.indexOf('<section id="platform"', academy);
-  assert.ok(home >= 0 && academy > home && platform > academy);
+  assert.ok(home >= 0 && intro > home && academy > intro && platform > academy);
+  const introSection = html.slice(intro).split("</section>", 1)[0];
+  assert.match(introSection, /vant-platform-dashboard\.jpg/);
+  assert.match(introSection, /href="#platform">Conheça a VANT Platform/);
   assert.match(html, /href="#academy-inicio"/);
   assert.match(html, /href="#platform"/);
 

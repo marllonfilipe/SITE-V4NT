@@ -1,9 +1,9 @@
-.platform-section:not(:target):not(:has(:target)),
-.institutional-content:has(~ .platform-section:is(:target, :has(:target))) {
+.platform-area:not(:target):not(:has(:target)),
+.institutional-content:has(~ .platform-area:is(:target, :has(:target))) {
   display: none;
 }
 
-.platform-section [id] {
+.platform-area [id] {
   scroll-margin-top: 84px;
 }
 

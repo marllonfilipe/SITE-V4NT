@@ -1,3 +1,20 @@
+.platform-area:not(:target):not(:has(:target)),
+.institutional-content:has(~ .platform-area:is(:target, :has(:target))) {
+  display: none;
+}
+
+.platform-area [id] {
+  scroll-margin-top: 84px;
+}
+
+.platform-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-block: 1.5rem;
+}
+
 .platform-section {
   position: relative;
   overflow: hidden;
@@ -122,6 +139,29 @@
   border: 1px solid #2b2f35;
   background: #111316;
   transition: border-color .25s ease, background .25s ease, transform .25s ease;
+}
+
+#platform-problema {
+  margin-block: clamp(2rem, 5vw, 4rem);
+}
+
+#platform-problema h3 {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+
+.platform-problems {
+  margin-bottom: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-problems > li {
+  min-height: 0;
+}
+
+.platform-problems strong {
+  color: #fff;
 }
 
 .platform-capability:hover {

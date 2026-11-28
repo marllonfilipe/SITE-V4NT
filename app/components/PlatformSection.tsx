@@ -45,10 +45,33 @@ export function PlatformSection() {
         </Reveal>
       </section>
 
-      <div id="platform-demo"><Reveal className="platform-interface">
-        <div className="platform-interface-bar"><span /><span /><span /><strong>VANT PLATFORM</strong><small>INTERFACE DEMONSTRATIVA</small></div>
-        <img src="/images/vant-platform-dashboard.jpg" alt="Dashboard da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
-      </Reveal></div>
+      <section id="platform-demo" aria-labelledby="platform-demo-titulo">
+        <Reveal className="section-heading centered platform-heading">
+          <span className="kicker">VANT AI EM AÇÃO</span>
+          <h3 id="platform-demo-titulo">Peça o resultado. Receba o trabalho estruturado.</h3>
+          <p>A VANT AI transforma uma solicitação comercial em pesquisa, análise e próximos passos.</p>
+        </Reveal>
+        <Reveal className="platform-capability">
+          <p><strong>Exemplo de solicitação:</strong></p>
+          <blockquote>“Encontre indústrias de médio porte com potencial para contratar nossa solução e identifique os principais decisores comerciais.”</blockquote>
+          <p><strong>Exemplo ilustrativo de entrega da IA:</strong></p>
+          <h4>Pesquisa concluída</h4>
+          <ul>
+            <li>42 empresas identificadas dentro dos critérios definidos.</li>
+            <li>31 decisores comerciais mapeados.</li>
+            <li>10 empresas priorizadas por aderência ao perfil ideal.</li>
+            <li>Informações comerciais organizadas para análise.</li>
+            <li>Mensagens iniciais de abordagem preparadas para as 10 empresas prioritárias.</li>
+          </ul>
+          <p><strong>Próxima ação sugerida:</strong> iniciar contato com as empresas de maior aderência e acompanhar as respostas pelo CRM.</p>
+          <p><small>Demonstração ilustrativa. Quantidades e resultados apresentados não representam dados de clientes ou resultados reais.</small></p>
+          <div className="button-row"><a className="button button-ghost" href="#platform-modulos">Ver como a VANT AI funciona</a></div>
+        </Reveal>
+        <Reveal className="platform-interface">
+          <div className="platform-interface-bar"><span /><span /><span /><strong>VANT PLATFORM</strong><small>INTERFACE DEMONSTRATIVA</small></div>
+          <img src="/images/vant-platform-dashboard.jpg" alt="Dashboard da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
+        </Reveal>
+      </section>
 
       <div id="platform-modulos" className="platform-capabilities">
         {capabilities.map(([number, title, description]) => <Reveal className="platform-capability" key={number}>

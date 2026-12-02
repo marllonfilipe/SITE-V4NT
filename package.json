@@ -13,7 +13,7 @@
     "build:aws": "npm run build:static",
     "start": "vinext start",
     "preview:static": "node scripts/preview-static.mjs",
-    "test": "npm run build && node --test tests/rendered-html.test.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"
   },

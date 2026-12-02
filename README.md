@@ -97,6 +97,16 @@ actions tied to the current ChatGPT user. Leave public content anonymous.
 - `npm test`: build the starter and verify its rendered loading skeleton
 - `npm run db:generate`: generate Drizzle migrations after schema changes
 
+## VANT Marketplace
+
+The Academy links to the functional Marketplace demonstration at
+`/marketplace.html`. Its implementation status, production boundaries and
+validation checklist are documented in
+[`docs/marketplace-implementation.md`](docs/marketplace-implementation.md).
+The browser data adapter and the production Firebase handoff are described in
+[`docs/firebase-integration.md`](docs/firebase-integration.md); the repository
+contains no real Firebase project credentials or administrator fixture.
+
 ## Hosting
 
 The public site can be deployed as a static build. Both hosting builds output

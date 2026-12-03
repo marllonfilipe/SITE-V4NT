@@ -1,0 +1,227 @@
+(function () {
+  "use strict";
+
+  const SDK_VERSION = "13.4.0";
+  const sdk = (service) => import(`https://www.gstatic.com/firebasejs/${SDK_VERSION}/firebase-${service}.js`);
+  const cleanText = (value, max = 200) => String(value || "").trim().slice(0, max);
+  const safeJson = (value, fallback = null) => { try { return JSON.parse(value); } catch { return fallback; } };
+
+  function createAdapter(firebaseConfig, appConfig = {}) {
+    const namespace = appConfig.namespace || "vant.marketplace.v3";
+    const sessionKey = `${namespace}:firebase-session`;
+    let cachedIdentity = safeJson(sessionStorage.getItem(sessionKey));
+    let servicePromise;
+
+    async function resolveConfig() {
+      if (firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId) return firebaseConfig;
+      if (firebaseConfig?.useHostingInit !== false) {
+        const response = await fetch("/__/firebase/init.json", { credentials: "same-origin", cache: "no-store" });
+        if (response.ok) return response.json();
+      }
+      throw new Error("Configuração pública do Firebase ausente.");
+    }
+
+    async function services() {
+      if (!servicePromise) servicePromise = (async () => {
+        const [appSdk, authSdk, firestoreSdk, functionsSdk, appCheckSdk] = await Promise.all([
+          sdk("app"), sdk("auth"), sdk("firestore"), sdk("functions"), sdk("app-check"),
+        ]);
+        const config = await resolveConfig();
+        const app = appSdk.initializeApp(config);
+        const auth = authSdk.getAuth(app);
+        await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
+        const db = firestoreSdk.getFirestore(app);
+        const functions = functionsSdk.getFunctions(app, appConfig.functions?.region || "southamerica-east1");
+        const check = appConfig.appCheck || {};
+        if (check.enabled && check.siteKey) {
+          const Provider = check.provider === "v3" ? appCheckSdk.ReCaptchaV3Provider : appCheckSdk.ReCaptchaEnterpriseProvider;
+          appCheckSdk.initializeAppCheck(app, {
+            provider: new Provider(check.siteKey),
+            isTokenAutoRefreshEnabled: true,
+          });
+        }
+        return { app, auth, db, functions, authSdk, firestoreSdk, functionsSdk };
+      })();
+      return servicePromise;
+    }
+
+    async function currentUser() {
+      const { auth, authSdk } = await services();
+      if (auth.currentUser) return auth.currentUser;
+      return new Promise((resolve, reject) => {
+        let stop = () => {};
+        const timer = setTimeout(() => { stop(); reject(new Error("Sessão Firebase não disponível.")); }, 8000);
+        stop = authSdk.onAuthStateChanged(auth, (user) => {
+          clearTimeout(timer); stop();
+          if (user) resolve(user); else reject(new Error("Entre novamente para continuar."));
+        }, reject);
+      });
+    }
+
+    async function identityFor(firebaseUser) {
+      const { authSdk } = await services();
+      const token = await authSdk.getIdTokenResult(firebaseUser, true);
+      const identity = {
+        id: firebaseUser.uid,
+        email: firebaseUser.email || "",
+        name: firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Aluno VANT",
+        role: token.claims.admin === true ? "admin" : "aluno",
+      };
+      cachedIdentity = identity;
+      sessionStorage.setItem(sessionKey, JSON.stringify(identity));
+      return identity;
+    }
+
+    function requireRole(identity, requestedRole) {
+      if (requestedRole === "admin" && identity.role !== "admin") {
+        throw new Error("Esta conta não possui permissão administrativa.");
+      }
+      return identity;
+    }
+
+    async function ensureProfile(firebaseUser, name) {
+      const { db, firestoreSdk } = await services();
+      await firestoreSdk.setDoc(firestoreSdk.doc(db, "users", firebaseUser.uid), {
+        name: cleanText(name || firebaseUser.displayName || "Aluno VANT", 120),
+        email: firebaseUser.email || "",
+        updatedAt: firestoreSdk.serverTimestamp(),
+      }, { merge: true });
+    }
+
+    return {
+      provider: "firebase",
+      async signUp({ name, email, password }) {
+        const { auth, authSdk } = await services();
+        const result = await authSdk.createUserWithEmailAndPassword(auth, String(email).trim(), password);
+        await authSdk.updateProfile(result.user, { displayName: cleanText(name, 120) });
+        await ensureProfile(result.user, name);
+        return identityFor(result.user);
+      },
+      async signIn({ email, password, requestedRole = "aluno" }) {
+        const { auth, authSdk } = await services();
+        const result = await authSdk.signInWithEmailAndPassword(auth, String(email).trim(), password);
+        await ensureProfile(result.user);
+        return requireRole(await identityFor(result.user), requestedRole);
+      },
+      async signInWithGoogle({ requestedRole = "aluno" } = {}) {
+        if (appConfig.google?.enabled === false) throw new Error("Login com Google desativado neste ambiente.");
+        const { auth, authSdk } = await services();
+        const provider = new authSdk.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const result = await authSdk.signInWithPopup(auth, provider);
+        await ensureProfile(result.user);
+        return requireRole(await identityFor(result.user), requestedRole);
+      },
+      async signOut() {
+        const { auth, authSdk } = await services();
+        await authSdk.signOut(auth);
+        cachedIdentity = null;
+        sessionStorage.removeItem(sessionKey);
+      },
+      getCurrentUser() {
+        return cachedIdentity;
+      },
+      async loadUserState() {
+        const firebaseUser = await currentUser();
+        const { db, firestoreSdk } = await services();
+        const userRef = firestoreSdk.doc(db, "users", firebaseUser.uid);
+        const [profile, preferences, enrollments, progress, orders] = await Promise.all([
+          firestoreSdk.getDoc(userRef),
+          firestoreSdk.getDoc(firestoreSdk.doc(userRef, "preferences", "marketplace")),
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "enrollments")),
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "progress")),
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "orders")),
+        ]);
+        const own = enrollments.docs.map((item) => Number(item.id)).filter(Number.isFinite);
+        const profileData = profile.exists() ? profile.data() : {};
+        const state = {
+          own,
+          prog: {},
+          done: {},
+          user: {
+            name: profileData.name || cachedIdentity?.name,
+            email: profileData.email || cachedIdentity?.email,
+            co: profileData.company || "",
+            role: profileData.jobTitle || "",
+            phone: profileData.phone || "",
+            whatsappOptIn: profileData.whatsappOptIn === true,
+          },
+          orders: orders.docs.map((item) => ({ no: item.id, ...item.data() })),
+          prefs: [],
+          mentorHistory: [],
+        };
+        progress.docs.forEach((item) => {
+          const data = item.data(), id = Number(item.id);
+          if (Number.isFinite(id)) {
+            state.prog[id] = Number(data.percent || 0);
+            state.done[id] = Array.isArray(data.completedLessons) ? data.completedLessons : [];
+          }
+        });
+        if (preferences.exists()) {
+          const data = preferences.data();
+          state.prefs = Array.isArray(data.prefs) ? data.prefs : [];
+          state.mentorHistory = Array.isArray(data.mentorHistory) ? data.mentorHistory : [];
+        }
+        return state;
+      },
+      async saveUserState(value) {
+        const firebaseUser = await currentUser();
+        const { db, firestoreSdk } = await services();
+        const userRef = firestoreSdk.doc(db, "users", firebaseUser.uid);
+        const batch = firestoreSdk.writeBatch(db);
+        batch.set(userRef, {
+          name: cleanText(value?.user?.name || cachedIdentity?.name, 120),
+          email: firebaseUser.email || "",
+          company: cleanText(value?.user?.co, 160),
+          jobTitle: cleanText(value?.user?.role, 120),
+          phone: cleanText(value?.user?.phone, 15).replace(/\D/g, ""),
+          whatsappOptIn: value?.user?.whatsappOptIn === true,
+          updatedAt: firestoreSdk.serverTimestamp(),
+        }, { merge: true });
+        batch.set(firestoreSdk.doc(userRef, "preferences", "marketplace"), {
+          prefs: Array.isArray(value?.prefs) ? value.prefs.slice(0, 10) : [],
+          mentorHistory: Array.isArray(value?.mentorHistory) ? value.mentorHistory.slice(-12) : [],
+          updatedAt: firestoreSdk.serverTimestamp(),
+        }, { merge: true });
+        const owned = new Set((value?.own || []).map(String));
+        for (const [courseId, percent] of Object.entries(value?.prog || {})) {
+          if (!owned.has(String(courseId))) continue;
+          batch.set(firestoreSdk.doc(userRef, "progress", String(courseId)), {
+            percent: Math.max(0, Math.min(100, Number(percent) || 0)),
+            completedLessons: Array.isArray(value?.done?.[courseId]) ? value.done[courseId].slice(0, 500) : [],
+            updatedAt: firestoreSdk.serverTimestamp(),
+          }, { merge: true });
+        }
+        await batch.commit();
+      },
+      async loadSharedState() {
+        if (cachedIdentity?.role !== "admin") return null;
+        const { db, firestoreSdk } = await services();
+        const snapshot = await firestoreSdk.getDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"));
+        return snapshot.exists() ? snapshot.data() : null;
+      },
+      async saveSharedState(value) {
+        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const { db, firestoreSdk } = await services();
+        await firestoreSdk.setDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"), {
+          ...value,
+          updatedAt: firestoreSdk.serverTimestamp(),
+          updatedBy: cachedIdentity.id,
+        }, { merge: true });
+      },
+      async processPayment(input) {
+        const { functions, functionsSdk } = await services();
+        const callable = functionsSdk.httpsCallable(functions, "processMarketplacePayment");
+        const result = await callable({
+          courseId: String(input.courseId),
+          coupon: cleanText(input.coupon, 40),
+          includeBump: input.includeBump === true,
+          formData: input.formData,
+        });
+        return result.data;
+      },
+    };
+  }
+
+  window.VantMarketplaceFirebase = { createAdapter, SDK_VERSION };
+}());

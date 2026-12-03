@@ -1,0 +1,11 @@
+APP_BASE_URL=https://marketplace.example.com
+MERCADO_PAGO_WEBHOOK_URL=https://southamerica-east1-PROJECT.cloudfunctions.net/mercadoPagoWebhook
+EMAIL_FROM=VANT Academy <academy@example.com>
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_GRAPH_VERSION=v22.0
+
+Secrets managed by Firebase Secret Manager (never place values in this file):
+MERCADO_PAGO_ACCESS_TOKEN
+MERCADO_PAGO_WEBHOOK_SECRET
+RESEND_API_KEY
+WHATSAPP_ACCESS_TOKEN

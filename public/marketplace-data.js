@@ -99,6 +99,9 @@
       async signInWithGoogle() {
         throw new Error("Login com Google será ativado quando o Firebase Auth estiver configurado.");
       },
+      async processPayment() {
+        throw new Error("Pagamento real será ativado quando as credenciais do provedor estiverem configuradas.");
+      },
       async signOut() {
         identity = null;
         sessionStorage.removeItem(key("session"));
@@ -128,14 +131,14 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             throw new Error(`Adaptador Firebase incompleto: ${method}.`);
           }
         }
         return adapter;
       }
-      console.warn("Firebase configurado sem adaptador carregado; usando armazenamento local isolado.");
+      throw new Error("Firebase foi selecionado, mas o adaptador seguro não foi carregado.");
     }
     return createLocalAdapter(config);
   }

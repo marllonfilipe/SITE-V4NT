@@ -1,0 +1,33 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function enrolled(courseId) {
+      return signedIn() && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
+    }
+    function safeCourseUpload() {
+      return request.resource.size < 500 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    }
+
+    match /courses/{courseId}/public/{path=**} {
+      allow read: if firestore.get(/databases/(default)/documents/catalog/$(courseId)).data.published == true || admin();
+      allow write: if admin() && safeCourseUpload();
+    }
+
+    match /courses/{courseId}/protected/{path=**} {
+      allow read: if enrolled(courseId) || admin();
+      allow write: if admin() && safeCourseUpload();
+    }
+
+    match /users/{uid}/certificates/{fileName} {
+      allow read: if (signedIn() && request.auth.uid == uid) || admin();
+      allow write: if admin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

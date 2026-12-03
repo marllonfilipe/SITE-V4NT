@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "development": "vant-marketplace-dev",
+    "staging": "vant-marketplace-staging",
+    "production": "vant-marketplace-production"
+  }
+}

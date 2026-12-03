@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function validText(value, max) { return value is string && value.size() <= max; }
+    function validPhone(value) { return value is string && (value == '' || value.matches('^[0-9]{10,15}$')); }
+
+    match /catalog/{courseId} {
+      allow read: if resource.data.published == true || admin();
+      allow create, update, delete: if admin();
+    }
+
+    match /coupons/{couponId} {
+      allow read, write: if admin();
+    }
+
+    match /products/{productId} {
+      allow read: if resource.data.active == true || admin();
+      allow write: if admin();
+    }
+
+    match /users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'company', 'jobTitle', 'phone', 'whatsappOptIn', 'createdAt', 'updatedAt'])
+        && validText(request.resource.data.name, 120)
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'company', 'jobTitle', 'phone', 'whatsappOptIn', 'updatedAt'])
+        && validText(request.resource.data.name, 120)
+        && validText(request.resource.data.company, 160)
+        && validText(request.resource.data.jobTitle, 120)
+        && validPhone(request.resource.data.phone)
+        && request.resource.data.whatsappOptIn is bool;
+      allow delete: if false;
+
+      match /preferences/{documentId} {
+        allow read: if owner(uid) || admin();
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['prefs', 'mentorHistory', 'updatedAt'])
+          && request.resource.data.prefs is list
+          && request.resource.data.prefs.size() <= 10
+          && request.resource.data.mentorHistory is list
+          && request.resource.data.mentorHistory.size() <= 12;
+        allow delete: if owner(uid);
+      }
+
+      match /progress/{courseId} {
+        allow read: if owner(uid) || admin();
+        allow create, update: if owner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid)/enrollments/$(courseId))
+          && request.resource.data.keys().hasOnly(['percent', 'completedLessons', 'updatedAt'])
+          && request.resource.data.percent is number
+          && request.resource.data.percent >= 0
+          && request.resource.data.percent <= 100
+          && request.resource.data.completedLessons is list
+          && request.resource.data.completedLessons.size() <= 500;
+        allow delete: if false;
+      }
+
+      match /enrollments/{courseId} {
+        allow read: if owner(uid) || admin();
+        allow write: if admin();
+      }
+
+      match /orders/{orderId} {
+        allow read: if owner(uid) || admin();
+        allow write: if admin();
+      }
+    }
+
+    match /marketplaceAdmin/{documentId} {
+      allow read, write: if admin();
+    }
+
+    match /orders/{orderId} {
+      allow read, write: if admin();
+    }
+
+    match /automationEvents/{eventId} {
+      allow read, write: if admin();
+    }
+
+    match /webhookEvents/{eventId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /rateLimits/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

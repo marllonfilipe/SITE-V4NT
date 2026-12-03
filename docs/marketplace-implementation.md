@@ -1,128 +1,63 @@
-# V4NT Marketplace — implementation and production boundary
+# V4NT Marketplace — relatório de implementação
 
-Validated on 2 December 2026 against the `master` branch of
-`marllonfilipe/SITE-V4NT`.
+Validado em 3 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
 
-## Current delivery
+O modo `local` permanece como demonstração isolada e sem cobrança. O modo `firebase` ativa a fundação de produção e falha de forma fechada se o adaptador seguro não estiver disponível. Nenhuma homologação externa é simulada.
 
-The Marketplace is a functional browser-based demonstration that preserves the
-existing visual identity and approved Academy copy. It intentionally labels
-every local-only capability so that a demonstration cannot be mistaken for a
-production homologation.
+## Missão 01 — Loja e vendas
 
-### Mission 01 — Storefront and sales
+- catálogo, busca, detalhe, prévia, preço, cupom e order bump preservados;
+- Payment Brick do Mercado Pago incorporado à página, sem Checkout Pro ou redirecionamento para concluir a compra;
+- cartão/CVV tokenizados pelo provedor; o servidor VANT não recebe nem persiste esses dados brutos;
+- Pix, código copia-e-cola e resultado exibidos no próprio Marketplace; boleto pode abrir apenas o documento HTTPS do provedor;
+- preço, cupom e adicional recalculados na Cloud Function, nunca confiados ao navegador;
+- limite de tentativas, idempotência, moeda BRL, webhook HMAC, conferência de valor e matrícula somente para `approved`;
+- modo local continua claramente marcado como `CHECKOUT DEMO`.
 
-- searchable catalogue, product detail, preview and pricing;
-- checkout for Pix, card and boleto scenarios;
-- coupon, order bump, installment summary, CPF validation and Luhn card
-  validation;
-- immediate local enrolment and downloadable demonstration receipt;
-- explicit `CHECKOUT DEMO` boundary: no charge, bank request, antifraud request
-  or transactional email is made.
+## Missão 02 — Aluno e identidade
 
-### Mission 02 — Student area
+- Firebase Auth preparado para e-mail/senha e Google por popup;
+- sessão restrita à aba, dados isolados por `uid` e perfil sem papel administrativo gravável;
+- biblioteca, progresso, pedidos e matrículas separados em subcoleções protegidas;
+- perfil inclui WhatsApp com DDI e consentimento transacional revogável;
+- regras impedem que o aluno crie pedido, matrícula ou acesso pago;
+- modo local mantém PBKDF2, isolamento por conta e ausência de credenciais de demonstração na tela.
 
-- local account creation/sign-in with PBKDF2-derived password records, library
-  and profile;
-- lesson player, locked content, progress and completion tracking;
-- owned materials, preferences, orders and downloadable receipts;
-- downloadable demonstration certificate after every lesson is completed;
-- persisted state isolated by account in the current browser through a
-  versioned data adapter;
-- session identity is kept only for the current browser tab.
+## Missão 03 — Dados, administração e segurança
 
-### Mission 03 — Administration
+- regras Firestore e Storage com negação por padrão;
+- administrador validado por custom claim assinada `admin`, nunca por e-mail do navegador;
+- catálogo/cupom/order bump iniciais e carregador protegido contra seed acidental em produção;
+- projetos Firebase previstos para desenvolvimento, homologação e produção;
+- App Check reCAPTCHA Enterprise na função de pagamento;
+- CSP com hashes para scripts inline, HSTS, `nosniff`, proteção de enquadramento, política de permissões e configuração sem cache;
+- segredos reservados ao Firebase Secret Manager; arquivos públicos contêm somente campos de configuração pública vazios.
 
-- dashboard with sales, revenue, students and watch-time examples;
-- create, edit, draft, publish and delete mentorships;
-- publish lessons, local video previews, PDF/DOCX materials and links;
-- configure prices, order bump and coupon;
-- automation rule screen and local event ledger;
-- administrator access requires a provisioned account; no fixture credential
-  or automatic fill shortcut is shipped in the interface.
+## Missão 04 — Inteligência e automação
 
-### Mission 04 — Intelligence and automation
+- núcleo VANT determinístico, local e sem provedor: ranqueia o catálogo, recomenda plano e calcula Revenue Score;
+- perguntas são limitadas, limpas e bloqueadas quando contêm CPF, cartão, senha, token ou chave de API;
+- nenhuma chamada externa existe no núcleo de inteligência;
+- matrícula aprovada gera evento idempotente de comunicação;
+- e-mail via Resend e WhatsApp via Meta Cloud API estão implementados com retentativa limitada;
+- WhatsApp exige consentimento e telefone válido; credenciais, remetente, template e domínio ainda precisam ser ativados fora do repositório.
 
-- dynamic Revenue Score derived from owned content and real local progress;
-- deterministic Mentor IA that relates a written challenge to catalogue copy,
-  lessons and progress without transmitting the prompt externally;
-- personalised next-course recommendation;
-- local automation triggers for enrolment and completion, with persisted event
-  evidence;
-- external delivery rules remain paused and labelled until providers are
-  configured.
+## Evidências de validação
 
-## Production dependencies not homologated
+- `npm test`: 12/12 testes após build completo;
+- `functions/npm test`: 3/3 testes de preço autoritativo, App Check, rate limit, idempotência, webhook e não persistência de dados de cartão;
+- `npm run build:static`: exportação estática concluída e rotas públicas pré-renderizadas;
+- `npm run lint`: zero erros; 15 avisos preexistentes de imagens permanecem fora do escopo Marketplace;
+- `npm audit --omit=dev`: zero vulnerabilidades em dependências de produção do site;
+- `functions/npm audit --omit=dev`: zero vulnerabilidades no backend;
+- emuladores oficiais: regras Firestore e Storage compilaram e os dois serviços iniciaram com sucesso;
+- navegador: cadastro local, catálogo, Mentor IA, bloqueio de CPF e checkout demo foram exercitados;
+- navegador: o modo seguro mostrou checkout incorporado, resumo, preço server-side e aviso de Public Key ausente sem simular provedor.
 
-These items require product or infrastructure decisions and cannot be honestly
-validated from this repository alone:
+O audit completo do repositório ainda aponta avisos na ferramenta compartilhada de desenvolvimento Vinext/RSC. Ela não é publicada no export estático e a auditoria de produção está limpa. A atualização dessa ferramenta foi mantida fora deste trabalho para não alterar a VANT Platform nem a tarefa anterior.
 
-1. Production Firebase project, Auth providers, password reset, server-side
-   role enforcement through custom claims and administrator provisioning.
-2. Payment provider and merchant account for Pix, card, boleto, webhooks,
-   refunds, chargebacks, antifraud and reconciliation.
-3. Database binding and migrations for users, catalogue, orders, enrolments,
-   progress, permissions and audit history.
-4. Object/video storage, transcoding, signed URLs, upload limits, malware
-   scanning and content retention.
-5. Transactional email/WhatsApp providers, consent records, unsubscribe rules,
-   templates, queues and delivery observability.
-6. AI provider, approved system prompt, privacy policy, moderation, rate limits,
-   evaluation set, cost controls and human escalation.
-7. Legal approval for terms, privacy, LGPD, refund policy, certificates, prices,
-   mentors, testimonials and course content.
+## Pendências externas honestas
 
-No item above is represented as homologated by the current interface.
+Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação com contas de teste. O roteiro completo está em `docs/production-activation.md`.
 
-## Validation
-
-Run from the repository root:
-
-```bash
-npm ci
-npm test
-npm run lint
-npm run build:static
-```
-
-The automated suite checks the server-rendered site, the approved Platform
-copy, Marketplace script syntax, all four mission contracts, the Academy route
-into Marketplace details and the absence of false external-delivery claims.
-
-Evidence recorded on 2 December 2026:
-
-- `npm test`: 9/9 tests passed after a full vinext build;
-- `npm run build:static`: static export completed and prerendered the public
-  routes;
-- `npm run lint`: zero errors; 15 existing `no-img-element` warnings remain
-  outside the Marketplace implementation;
-- `npm audit --omit=dev`: zero production dependency vulnerabilities;
-- browser: account A retained its local enrolment after reload and re-login;
-  account B opened with an empty library; account B was denied administrator
-  access; account A recovered its original library;
-- browser: “Continuar com Google” invoked the adapter boundary and, without a
-  Firebase project, reported the provider as unavailable without simulating an
-  identity or opening an external flow.
-
-Manual browser checkpoints:
-
-1. Create a new local student account with a synthetic e-mail and a password of
-   at least six characters, then sign out and sign in again.
-2. Open a product, start a preview, and verify locked lessons.
-3. Complete checkout with test CPF `529.982.247-25`; for the card scenario use
-   `4242 4242 4242 4242`, a future `MM/AA`, any name and a 3-digit CVV.
-4. Reload and confirm that the library, order and progress persist locally.
-5. Open Mentor IA, submit a challenge and inspect the catalogue-backed answer.
-6. Create a second local student account and confirm that its library, orders,
-   progress and Mentor history start empty; return to the first account and
-   confirm that its state was preserved.
-7. To exercise the local administrator screen, inject an environment-specific
-   `localAdminEmails` value before loading `marketplace-data.js`, create that
-   account and sign in through “Sou administrador”. Never use that browser-side
-   allowlist as production authorization.
-8. Create a draft, publish content, alter a value, and inspect the Automations
-   event ledger.
-
-The Firebase adapter contract, recommended collections and security boundary
-are documented in `docs/firebase-integration.md`. No real project, credential,
-claim, rule or remote database is homologated by this delivery.
+Sem essas credenciais não há cobrança real, login Google real, envio real ou homologação. O código fica preparado; a ativação depende das contas externas do proprietário.

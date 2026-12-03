@@ -3,7 +3,7 @@
 // service-account credentials or administrator lists.
 window.__VANT_MARKETPLACE_CONFIG__ = {
   provider: "firebase",
-  namespace: "vant.marketplace.v2",
+  namespace: "vant.marketplace.v3",
   localAdminEmails: [],
   google: { enabled: true, useRedirect: false },
   firebase: {
@@ -13,5 +13,16 @@ window.__VANT_MARKETPLACE_CONFIG__ = {
     storageBucket: "",
     messagingSenderId: "",
     appId: "",
+    useHostingInit: true,
+  },
+  functions: { region: "southamerica-east1" },
+  appCheck: {
+    enabled: true,
+    provider: "enterprise",
+    siteKey: "",
+  },
+  payments: {
+    provider: "mercadoPago",
+    mercadoPago: { publicKey: "" },
   },
 };

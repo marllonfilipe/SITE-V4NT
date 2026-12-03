@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 
 const marketplacePath = new URL("../public/marketplace.html", import.meta.url);
 const dataAdapterPath = new URL("../public/marketplace-data.js", import.meta.url);
+const browserModules = [
+  "marketplace-runtime-config.js",
+  "marketplace-firebase-adapter.js",
+  "marketplace-payment.js",
+  "vant-intelligence.js",
+];
 
 async function source() {
   return readFile(marketplacePath, "utf8");
@@ -25,6 +31,70 @@ test("keeps every marketplace script syntactically valid", async () => {
 
   const adapter = await readFile(dataAdapterPath, "utf8");
   assert.doesNotThrow(() => new vm.Script(adapter, { filename: "marketplace-data.js" }));
+  for (const file of browserModules) {
+    const script = await readFile(new URL(`../public/${file}`, import.meta.url), "utf8");
+    assert.doesNotThrow(() => new vm.Script(script, { filename: file }));
+  }
+});
+
+test("prepares a native provider checkout without trusting or storing browser totals", async () => {
+  const html = await source();
+  const payment = await readFile(new URL("../public/marketplace-payment.js", import.meta.url), "utf8");
+  const firebase = await readFile(new URL("../public/marketplace-firebase-adapter.js", import.meta.url), "utf8");
+  const adapter = await readFile(dataAdapterPath, "utf8");
+
+  assert.match(html, /paymentBrick_container/);
+  assert.match(html, /Pagamento nativo protegido/);
+  assert.match(payment, /bricks\.create\("payment"/);
+  assert.match(payment, /bankTransfer:\s*"all"/);
+  assert.match(payment, /creditCard:\s*"all"/);
+  assert.match(firebase, /processMarketplacePayment/);
+  assert.doesNotMatch(payment, /location\.(?:href|assign|replace)|window\.open/);
+  assert.match(adapter, /Firebase foi selecionado, mas o adaptador seguro não foi carregado/);
+});
+
+test("uses Google popup, App Check and a local VANT intelligence boundary", async () => {
+  const firebase = await readFile(new URL("../public/marketplace-firebase-adapter.js", import.meta.url), "utf8");
+  const intelligenceSource = await readFile(new URL("../public/vant-intelligence.js", import.meta.url), "utf8");
+  assert.match(firebase, /signInWithPopup/);
+  assert.match(firebase, /ReCaptchaEnterpriseProvider/);
+  assert.doesNotMatch(intelligenceSource, /\bfetch\s*\(|XMLHttpRequest|WebSocket/);
+
+  const context = { window: {} };
+  vm.runInNewContext(intelligenceSource, context, { filename: "vant-intelligence.js" });
+  const engine = context.window.VantIntelligence.createEngine({
+    catalog: () => [{ id: 1, t: "Pipeline previsível", cat: "Vendas", d: "forecast", L: [["Diagnóstico", "10 min"]] }],
+  });
+  assert.match(engine.answer("Meu CPF é 529.982.247-25"), /remova CPF/i);
+  assert.match(engine.answer("preciso organizar o pipeline"), /Pipeline previsível/);
+});
+
+test("ships default-deny data rules and keeps secrets out of public runtime", async () => {
+  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
+  const runtime = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  assert.match(rules, /request\.auth\.token\.admin == true/);
+  assert.match(rules, /allow read, write: if false/);
+  assert.match(rules, /enrollments\/\$\(courseId\)/);
+  assert.match(storage, /firestore\.exists/);
+  assert.match(storage, /allow read, write: if false/);
+  assert.doesNotMatch(runtime, /access[_-]?token|webhook[_-]?secret|service[_-]?account/i);
+});
+
+test("keeps CSP script hashes synchronized and blocks arbitrary inline scripts", async () => {
+  const html = await source();
+  const netlify = await readFile(new URL("../netlify.toml", import.meta.url), "utf8");
+  const firebase = await readFile(new URL("../firebase.json", import.meta.url), "utf8");
+  const scripts = html.split("<script>").slice(1).map((part) => part.split("</script>", 1)[0]);
+  for (const script of scripts) {
+    const hash = `sha256-${createHash("sha256").update(script).digest("base64")}`;
+    assert.ok(netlify.includes(`'${hash}'`), `Netlify CSP is missing ${hash}`);
+    assert.ok(firebase.includes(`'${hash}'`), `Firebase CSP is missing ${hash}`);
+  }
+  const netlifyScriptPolicy = netlify.match(/script-src ([^;]+)/)?.[1] || "";
+  const firebaseScriptPolicy = firebase.match(/script-src ([^;]+)/)?.[1] || "";
+  assert.doesNotMatch(netlifyScriptPolicy, /unsafe-inline/);
+  assert.doesNotMatch(firebaseScriptPolicy, /unsafe-inline/);
 });
 
 test("uses isolated accounts without shipping login fixtures", async () => {

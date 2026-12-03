@@ -61,3 +61,12 @@ O audit completo do repositório ainda aponta avisos na ferramenta compartilhada
 Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação com contas de teste. O roteiro completo está em `docs/production-activation.md`.
 
 Sem essas credenciais não há cobrança real, login Google real, envio real ou homologação. O código fica preparado; a ativação depende das contas externas do proprietário.
+
+## Conta local de avaliação
+
+- usuário: `Marllon Filipe`;
+- e-mail: `marllonfilipe@t3ck.com.br`;
+- senha: `123456`;
+- papel: aluno, sem acesso administrativo.
+
+Esta credencial é intencionalmente pública e serve somente ao modo local de demonstração. Cada navegador mantém seu próprio progresso; ela não cria usuário no Firebase nem concede acesso a dados compartilhados ou de produção. No código executável fica apenas o verificador PBKDF2 com salt, nunca a senha em texto puro.

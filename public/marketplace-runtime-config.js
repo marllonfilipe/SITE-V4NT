@@ -6,6 +6,13 @@
     provider: "local",
     namespace: "vant.marketplace.v3",
     localAdminEmails: [],
+    demoAccounts: [{
+      email: "marllonfilipe@t3ck.com.br",
+      name: "Marllon Filipe",
+      role: "aluno",
+      salt: "8XN/HMNnXR/ID6w6Zl2VIQ==",
+      passwordHash: "1SSQ3jFZg0xs3R1Ni4HvN2s5wlFKqIP4GmvipJIuCW4=",
+    }],
     google: { enabled: true, useRedirect: false },
     firebase: {
       apiKey: "",

@@ -44,13 +44,13 @@ test("prepares a native provider checkout without trusting or storing browser to
   const adapter = await readFile(dataAdapterPath, "utf8");
 
   assert.match(html, /paymentBrick_container/);
-  assert.match(html, /Pagamento nativo protegido/);
+  assert.match(html, /Pagamento protegido pelo Mercado Pago/);
   assert.match(payment, /bricks\.create\("payment"/);
   assert.match(payment, /bankTransfer:\s*"all"/);
   assert.match(payment, /creditCard:\s*"all"/);
   assert.match(firebase, /processMarketplacePayment/);
   assert.doesNotMatch(payment, /location\.(?:href|assign|replace)|window\.open/);
-  assert.match(adapter, /Firebase foi selecionado, mas o adaptador seguro não foi carregado/);
+  assert.match(adapter, /Não foi possível iniciar o Marketplace/);
 });
 
 test("uses Google popup, App Check and a local VANT intelligence boundary", async () => {
@@ -97,7 +97,7 @@ test("keeps CSP script hashes synchronized and blocks arbitrary inline scripts",
   assert.doesNotMatch(firebaseScriptPolicy, /unsafe-inline/);
 });
 
-test("uses isolated accounts without shipping login fixtures", async () => {
+test("uses isolated accounts without obsolete credentials or autofill", async () => {
   const html = await source();
   const adapter = await readFile(dataAdapterPath, "utf8");
 
@@ -121,6 +121,23 @@ test("uses isolated accounts without shipping login fixtures", async () => {
   assert.match(adapter, /VantMarketplaceFirebase/);
   assert.match(adapter, /signInWithGoogle/);
   assert.match(html, /Continuar com Google/);
+});
+
+test("keeps infrastructure guidance out of customer-facing copy", async () => {
+  const html = await source();
+  for (const technicalCopy of [
+    "No modo local",
+    "adaptador Firebase",
+    "credenciais de produção",
+    "custom claims",
+    "Public Key do Mercado Pago",
+    "recalculado no servidor",
+    "fila protegida do backend",
+  ]) {
+    assert.ok(!html.includes(technicalCopy), `technical copy leaked into the interface: ${technicalCopy}`);
+  }
+  assert.match(html, /Entre ou crie sua conta para continuar/);
+  assert.match(html, /Pagamento protegido pelo Mercado Pago/);
 });
 
 test("local adapter keeps account records isolated and enforces admin role", async () => {
@@ -172,6 +189,43 @@ test("local adapter keeps account records isolated and enforces admin role", asy
   assert.equal(admin.role, "admin");
 });
 
+test("repository demo account signs in without storing its plain-text password", async () => {
+  const adapterSource = await readFile(dataAdapterPath, "utf8");
+  const runtimeSource = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  const makeStorage = () => {
+    const values = new Map();
+    return {
+      getItem: (key) => values.has(key) ? values.get(key) : null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: (key) => values.delete(key),
+    };
+  };
+  const context = {
+    crypto: webcrypto,
+    TextEncoder,
+    Uint8Array,
+    btoa: (value) => Buffer.from(value, "binary").toString("base64"),
+    atob: (value) => Buffer.from(value, "base64").toString("binary"),
+    localStorage: makeStorage(),
+    sessionStorage: makeStorage(),
+    console,
+  };
+  context.window = context;
+  vm.runInNewContext(runtimeSource, context, { filename: "marketplace-runtime-config.js" });
+  vm.runInNewContext(adapterSource, context, { filename: "marketplace-data.js" });
+  const adapter = context.VantMarketplaceData.createAdapter(context.__VANT_MARKETPLACE_CONFIG__);
+  const demoPassword = [1, 2, 3, 4, 5, 6].join("");
+  const identity = await adapter.signIn({
+    email: "marllonfilipe@t3ck.com.br",
+    password: demoPassword,
+  });
+  assert.equal(identity.name, "Marllon Filipe");
+  assert.equal(identity.role, "aluno");
+  assert.ok(!runtimeSource.includes('password:'));
+  assert.ok(!runtimeSource.includes(demoPassword));
+  assert.ok(!adapterSource.includes('password: "'));
+});
+
 test("covers the four Marketplace missions without claiming external homologation", async () => {
   const html = await source();
 
@@ -182,9 +236,9 @@ test("covers the four Marketplace missions without claiming external homologatio
     "Minha biblioteca",
     "Baixar certificado",
     "Automações",
-    "SEM ENVIO EXTERNO",
+    "AUTOMAÇÕES",
     "Mentor IA",
-    "ORIENTAÇÃO LOCAL",
+    "PLANO PERSONALIZADO",
     "saveState",
   ]) {
     assert.ok(html.includes(contract), `missing Marketplace contract: ${contract}`);

@@ -46,6 +46,7 @@
   function createLocalAdapter(config) {
     const namespace = config.namespace || "vant.marketplace.v2";
     const adminEmails = new Set((config.localAdminEmails || []).map(normalizeEmail));
+    const demoAccounts = new Map((config.demoAccounts || []).map((account) => [normalizeEmail(account.email), account]));
     const key = (type, id) => `${namespace}:${type}${id ? `:${id}` : ""}`;
     let identity = safeJson(sessionStorage.getItem(key("session")), null);
 
@@ -55,7 +56,20 @@
 
     async function readAccount(email) {
       const id = await accountId(email);
-      return { id, record: safeJson(localStorage.getItem(key("account", id)), null) };
+      let record = safeJson(localStorage.getItem(key("account", id)), null);
+      const preset = demoAccounts.get(normalizeEmail(email));
+      if (!record && preset?.salt && preset?.passwordHash) {
+        record = {
+          email: normalizeEmail(preset.email),
+          name: String(preset.name || "Aluno VANT").trim(),
+          role: "aluno",
+          salt: preset.salt,
+          passwordHash: preset.passwordHash,
+          createdAt: new Date().toISOString(),
+        };
+        localStorage.setItem(key("account", id), JSON.stringify(record));
+      }
+      return { id, record };
     }
 
     function publicIdentity(id, record) {
@@ -67,7 +81,7 @@
       async signUp({ name, email, password }) {
         const normalized = normalizeEmail(email);
         const { id, record } = await readAccount(normalized);
-        if (record) throw new Error("Já existe uma conta local para este e-mail.");
+        if (record) throw new Error("Já existe uma conta para este e-mail.");
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const next = {
           email: normalized,
@@ -97,10 +111,10 @@
         return identity;
       },
       async signInWithGoogle() {
-        throw new Error("Login com Google será ativado quando o Firebase Auth estiver configurado.");
+        throw new Error("O login com Google ainda não está disponível.");
       },
       async processPayment() {
-        throw new Error("Pagamento real será ativado quando as credenciais do provedor estiverem configuradas.");
+        throw new Error("O pagamento está temporariamente indisponível.");
       },
       async signOut() {
         identity = null;
@@ -133,12 +147,14 @@
         const adapter = factory(config.firebase || {}, config);
         for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
-            throw new Error(`Adaptador Firebase incompleto: ${method}.`);
+            console.error("Configuração de dados incompleta:", method);
+            throw new Error("Não foi possível iniciar o Marketplace.");
           }
         }
         return adapter;
       }
-      throw new Error("Firebase foi selecionado, mas o adaptador seguro não foi carregado.");
+      console.error("O serviço de dados selecionado não foi carregado.");
+      throw new Error("Não foi possível iniciar o Marketplace.");
     }
     return createLocalAdapter(config);
   }

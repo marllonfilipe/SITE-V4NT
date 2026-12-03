@@ -30,7 +30,7 @@
     if (!target) return;
     const publicKey = config?.payments?.mercadoPago?.publicKey;
     if (!publicKey) {
-      target.innerHTML = '<div class="demo-note"><span aria-hidden="true">◈</span><span><b>Checkout nativo preparado.</b> Informe a Public Key do Mercado Pago no ambiente de implantação para ativar Pix, boleto e cartão tokenizado.</span></div>';
+      target.innerHTML = '<div class="demo-note"><span aria-hidden="true">◈</span><span><b>Pagamento temporariamente indisponível.</b> Tente novamente mais tarde.</span></div>';
       return;
     }
     await loadSdk();

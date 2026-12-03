@@ -54,7 +54,7 @@
       if (!course) return "O catálogo ainda não possui conteúdo suficiente para montar uma recomendação.";
       const lessons = (course.L || []).slice(0, 3).map((lesson) => lesson[0]);
       const progressText = progress(course.id) > 0 ? ` Você já avançou ${Math.round(progress(course.id))}% nessa mentoria; retome do último ponto.` : "";
-      return `Para “${question}”, o núcleo VANT recomenda ${course.t}. Plano de execução: 1) ${lessons[0] || "faça o diagnóstico"}; 2) ${lessons[1] || "aplique o método"}; 3) ${lessons[2] || "registre o resultado"}.${progressText} A análise foi feita localmente com o conhecimento VANT e não saiu deste dispositivo.`;
+      return `Para “${question}”, o Mentor VANT recomenda ${course.t}. Plano de execução: 1) ${lessons[0] || "faça o diagnóstico"}; 2) ${lessons[1] || "aplique o método"}; 3) ${lessons[2] || "registre o resultado"}.${progressText}`;
     }
 
     function revenueScore() {

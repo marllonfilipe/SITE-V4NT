@@ -1,33 +1,42 @@
 import assert from "node:assert/strict";
-import { createHash, webcrypto } from "node:crypto";
+import { webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 
 const marketplacePath = new URL("../public/marketplace.html", import.meta.url);
 const dataAdapterPath = new URL("../public/marketplace-data.js", import.meta.url);
+const marketplaceModules = [
+  "marketplace-catalog.js",
+  "marketplace-experience.js",
+  "marketplace-shell.js",
+  "marketplace-admin.js",
+];
 const browserModules = [
   "marketplace-runtime-config.js",
   "marketplace-firebase-adapter.js",
   "marketplace-payment.js",
   "vant-intelligence.js",
+  ...marketplaceModules,
 ];
 
 async function source() {
   return readFile(marketplacePath, "utf8");
 }
 
+async function appSource() {
+  const modules = await Promise.all(
+    marketplaceModules.map((file) => readFile(new URL(`../public/${file}`, import.meta.url), "utf8")),
+  );
+  return `${await source()}\n${modules.join("\n")}`;
+}
+
 test("keeps every marketplace script syntactically valid", async () => {
   const html = await source();
-  const scripts = html
-    .split("<script>")
-    .slice(1)
-    .map((part) => part.split("</script>", 1)[0]);
-
-  assert.equal(scripts.length, 4);
-  scripts.forEach((script, index) => {
-    assert.doesNotThrow(() => new vm.Script(script, { filename: `marketplace-${index + 1}.js` }));
-  });
+  assert.doesNotMatch(html, /<script>/);
+  for (const file of marketplaceModules) {
+    assert.match(html, new RegExp(`src="/${file}"`));
+  }
 
   const adapter = await readFile(dataAdapterPath, "utf8");
   assert.doesNotThrow(() => new vm.Script(adapter, { filename: "marketplace-data.js" }));
@@ -38,7 +47,7 @@ test("keeps every marketplace script syntactically valid", async () => {
 });
 
 test("prepares a native provider checkout without trusting or storing browser totals", async () => {
-  const html = await source();
+  const html = await appSource();
   const payment = await readFile(new URL("../public/marketplace-payment.js", import.meta.url), "utf8");
   const firebase = await readFile(new URL("../public/marketplace-firebase-adapter.js", import.meta.url), "utf8");
   const adapter = await readFile(dataAdapterPath, "utf8");
@@ -81,24 +90,21 @@ test("ships default-deny data rules and keeps secrets out of public runtime", as
   assert.doesNotMatch(runtime, /access[_-]?token|webhook[_-]?secret|service[_-]?account/i);
 });
 
-test("keeps CSP script hashes synchronized and blocks arbitrary inline scripts", async () => {
+test("blocks arbitrary inline scripts without fragile CSP hashes", async () => {
   const html = await source();
   const netlify = await readFile(new URL("../netlify.toml", import.meta.url), "utf8");
   const firebase = await readFile(new URL("../firebase.json", import.meta.url), "utf8");
-  const scripts = html.split("<script>").slice(1).map((part) => part.split("</script>", 1)[0]);
-  for (const script of scripts) {
-    const hash = `sha256-${createHash("sha256").update(script).digest("base64")}`;
-    assert.ok(netlify.includes(`'${hash}'`), `Netlify CSP is missing ${hash}`);
-    assert.ok(firebase.includes(`'${hash}'`), `Firebase CSP is missing ${hash}`);
-  }
+  assert.doesNotMatch(html, /<script>/);
   const netlifyScriptPolicy = netlify.match(/script-src ([^;]+)/)?.[1] || "";
   const firebaseScriptPolicy = firebase.match(/script-src ([^;]+)/)?.[1] || "";
   assert.doesNotMatch(netlifyScriptPolicy, /unsafe-inline/);
   assert.doesNotMatch(firebaseScriptPolicy, /unsafe-inline/);
+  assert.doesNotMatch(netlifyScriptPolicy, /sha256-/);
+  assert.doesNotMatch(firebaseScriptPolicy, /sha256-/);
 });
 
 test("uses isolated accounts without obsolete credentials or autofill", async () => {
-  const html = await source();
+  const html = await appSource();
   const adapter = await readFile(dataAdapterPath, "utf8");
 
   for (const fixture of [
@@ -124,7 +130,7 @@ test("uses isolated accounts without obsolete credentials or autofill", async ()
 });
 
 test("keeps infrastructure guidance out of customer-facing copy", async () => {
-  const html = await source();
+  const html = await appSource();
   for (const technicalCopy of [
     "No modo local",
     "adaptador Firebase",
@@ -227,7 +233,7 @@ test("repository demo account signs in without storing its plain-text password",
 });
 
 test("covers the four Marketplace missions without claiming external homologation", async () => {
-  const html = await source();
+  const html = await appSource();
 
   for (const contract of [
     "CHECKOUT DEMO",
@@ -257,5 +263,5 @@ test("Academy product links into a real Marketplace detail route", async () => {
 
   assert.match(paths, /academyEntry = "\/marketplace\.html"/);
   assert.match(component, /academyEntry}#mentoria=1/);
-  assert.match(await source(), /#mentoria=\(\\d\+\)/);
+  assert.match(await appSource(), /#mentoria=\(\\d\+\)/);
 });

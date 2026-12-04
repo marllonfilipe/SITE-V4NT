@@ -30,7 +30,7 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 - catálogo/cupom/order bump iniciais e carregador protegido contra seed acidental em produção;
 - projetos Firebase previstos para desenvolvimento, homologação e produção;
 - App Check reCAPTCHA Enterprise na função de pagamento;
-- CSP com hashes para scripts inline, HSTS, `nosniff`, proteção de enquadramento, política de permissões e configuração sem cache;
+- CSP sem scripts inline, HSTS, `nosniff`, proteção de enquadramento, política de permissões e configuração sem cache;
 - segredos reservados ao Firebase Secret Manager; arquivos públicos contêm somente campos de configuração pública vazios.
 
 ## Missão 04 — Inteligência e automação

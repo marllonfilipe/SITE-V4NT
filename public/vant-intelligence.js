@@ -46,15 +46,18 @@
       return rank(query)[0]?.course || catalog()[0] || null;
     }
 
-    function answer(rawQuestion) {
+    function answer(rawQuestion, context = {}) {
       const question = safeQuestion(rawQuestion);
       if (!question) return "Descreva um desafio comercial concreto para eu montar um plano.";
       if (containsSensitiveData(question)) return "Por segurança, remova CPF, cartão, senha, token ou qualquer outro dado confidencial antes de continuar.";
-      const course = recommend(question);
+      const selectedId = Number(context.courseId);
+      const course = catalog().find((item) => Number(item.id) === selectedId) || recommend(question);
       if (!course) return "O catálogo ainda não possui conteúdo suficiente para montar uma recomendação.";
-      const lessons = (course.L || []).slice(0, 3).map((lesson) => lesson[0]);
+      const lessonIndex = Math.max(0, Math.min((course.L || []).length - 1, Number(context.lessonIndex) || 0));
+      const lesson = (course.L || [])[lessonIndex];
+      const lessons = (course.L || []).slice(lessonIndex, lessonIndex + 3).map((item) => item[0]);
       const progressText = progress(course.id) > 0 ? ` Você já avançou ${Math.round(progress(course.id))}% nessa mentoria; retome do último ponto.` : "";
-      return `Para “${question}”, o Mentor VANT recomenda ${course.t}. Plano de execução: 1) ${lessons[0] || "faça o diagnóstico"}; 2) ${lessons[1] || "aplique o método"}; 3) ${lessons[2] || "registre o resultado"}.${progressText}`;
+      return `Na mentoria ${course.t}, a aula “${lesson?.[0] || "visão geral"}” ajuda a responder “${question}”. Aplique assim: 1) ${lessons[0] || "faça o diagnóstico"}; 2) ${lessons[1] || "teste o método em um caso real"}; 3) ${lessons[2] || "registre o resultado e ajuste"}.${progressText}`;
     }
 
     function revenueScore() {

@@ -8,6 +8,7 @@ const marketplacePath = new URL("../public/marketplace.html", import.meta.url);
 const dataAdapterPath = new URL("../public/marketplace-data.js", import.meta.url);
 const marketplaceModules = [
   "marketplace-catalog.js",
+  "marketplace-membership.js",
   "marketplace-experience.js",
   "marketplace-shell.js",
   "marketplace-admin.js",
@@ -57,7 +58,11 @@ test("prepares a native provider checkout without trusting or storing browser to
   assert.match(payment, /bricks\.create\("payment"/);
   assert.match(payment, /bankTransfer:\s*"all"/);
   assert.match(payment, /creditCard:\s*"all"/);
+  assert.match(payment, /mountSubscription/);
+  assert.match(payment, /sanitizeResult/);
+  assert.match(payment, /formData\[key\] = undefined/);
   assert.match(firebase, /processMarketplacePayment/);
+  assert.match(firebase, /processMarketplaceSubscription/);
   assert.doesNotMatch(payment, /location\.(?:href|assign|replace)|window\.open/);
   assert.match(adapter, /Não foi possível iniciar o Marketplace/);
 });
@@ -85,6 +90,10 @@ test("ships default-deny data rules and keeps secrets out of public runtime", as
   assert.match(rules, /request\.auth\.token\.admin == true/);
   assert.match(rules, /allow read, write: if false/);
   assert.match(rules, /enrollments\/\$\(courseId\)/);
+  assert.match(rules, /mentorMessages\/\{messageId\}/);
+  assert.match(rules, /request\.resource\.data\.role == 'student'/);
+  assert.match(rules, /subscriptions\/\{subscriptionId\}/);
+  assert.match(rules, /allow write: if false/);
   assert.match(storage, /firestore\.exists/);
   assert.match(storage, /allow read, write: if false/);
   assert.doesNotMatch(runtime, /access[_-]?token|webhook[_-]?secret|service[_-]?account/i);
@@ -244,7 +253,7 @@ test("covers the four Marketplace missions without claiming external homologatio
     "Automações",
     "AUTOMAÇÕES",
     "Mentor IA",
-    "PLANO PERSONALIZADO",
+    "MENTOR IA VANT",
     "saveState",
   ]) {
     assert.ok(html.includes(contract), `missing Marketplace contract: ${contract}`);
@@ -252,6 +261,28 @@ test("covers the four Marketplace missions without claiming external homologatio
 
   assert.match(html, /nenhum e-mail ou cobrança foi realizado/i);
   assert.doesNotMatch(html, /A aprovação é imediata|Enviamos o recibo|Enviamos um link de recuperação/i);
+});
+
+test("adds subscription libraries and protected mentor conversations", async () => {
+  const html = await appSource();
+  const adapter = await readFile(dataAdapterPath, "utf8");
+  for (const contract of [
+    "Assinaturas",
+    "Mentor ao vivo",
+    "VANT PASS",
+    "Uma assinatura. Uma biblioteca",
+    "Falar com mentor humano",
+    "Solicitar horário",
+    "createMentorMessage",
+    "createMentorRequest",
+  ]) assert.ok(html.includes(contract) || adapter.includes(contract), `missing subscription/mentor contract: ${contract}`);
+  assert.match(adapter, /processSubscription/);
+  assert.match(adapter, /cancelSubscription/);
+  assert.match(adapter, /messages: \[\], requests: \[\]/);
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
+  assert.match(firestore, /expiresAt > request\.time/);
+  assert.match(storage, /expiresAt > request\.time/);
 });
 
 test("Academy product links into a real Marketplace detail route", async () => {

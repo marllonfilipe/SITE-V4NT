@@ -1,6 +1,6 @@
 # V4NT Marketplace — relatório de implementação
 
-Validado em 3 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
+Validado em 4 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
 
 O modo `local` permanece como demonstração isolada e sem cobrança. O modo `firebase` ativa a fundação de produção e falha de forma fechada se o adaptador seguro não estiver disponível. Nenhuma homologação externa é simulada.
 
@@ -36,29 +36,44 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 ## Missão 04 — Inteligência e automação
 
 - núcleo VANT determinístico, local e sem provedor: ranqueia o catálogo, recomenda plano e calcula Revenue Score;
+- Mentor IA redesenhado como chat por mentoria e aula, com respostas contextualizadas, atalhos de aplicação e acesso direto ao mentor humano;
 - perguntas são limitadas, limpas e bloqueadas quando contêm CPF, cartão, senha, token ou chave de API;
 - nenhuma chamada externa existe no núcleo de inteligência;
 - matrícula aprovada gera evento idempotente de comunicação;
 - e-mail via Resend e WhatsApp via Meta Cloud API estão implementados com retentativa limitada;
 - WhatsApp exige consentimento e telefone válido; credenciais, remetente, template e domínio ainda precisam ser ativados fora do repositório.
 
+## Evolução — VANT Pass e mentoria ao vivo
+
+- nova aba de assinaturas com planos Start, Pro e Business e bibliotecas liberadas conforme o plano;
+- acesso a curso e arquivo protegido por compra individual ou assinatura ativa, tanto no Firestore quanto no Storage;
+- cobrança recorrente nativa e incorporada com Mercado Pago, sem Checkout Pro e sem redirecionamento;
+- plano, preço, cursos e créditos definidos exclusivamente no backend;
+- expiração aplicada nas regras de banco e arquivos, renovação e cancelamento sincronizados por webhook assinado;
+- cancelamento chama o provedor e só remove o acesso após confirmação;
+- chat humano separado por mentoria, com bloqueio de dados sensíveis, persistência isolada por aluno e autor protegido pelas regras;
+- solicitação de encontro por data, período e assunto, com consumo de crédito ao vivo e estados controlados;
+- navegador recebe somente o resultado sanitizado; cartão, CVV, token, documento e método de pagamento não são persistidos no Marketplace;
+- layout, navegação, cores, tipografia, cartões e comportamento responsivo seguem o design existente.
+
 ## Evidências de validação
 
-- `npm test`: 12/12 testes após build completo;
-- `functions/npm test`: 3/3 testes de preço autoritativo, App Check, rate limit, idempotência, webhook e não persistência de dados de cartão;
+- `npm test`: 16/16 testes após build completo, incluindo 12 contratos específicos do Marketplace;
+- `functions/npm test`: 5/5 testes de preço autoritativo, App Check, rate limit, idempotência, webhook, ciclo de assinatura seguro e não persistência de dados de cartão;
 - `npm run build:static`: exportação estática concluída e rotas públicas pré-renderizadas;
 - `npm run lint`: zero erros; 15 avisos preexistentes de imagens permanecem fora do escopo Marketplace;
 - `npm audit --omit=dev`: zero vulnerabilidades em dependências de produção do site;
 - `functions/npm audit --omit=dev`: zero vulnerabilidades no backend;
-- emuladores oficiais: regras Firestore e Storage compilaram e os dois serviços iniciaram com sucesso;
-- navegador: cadastro local, catálogo, Mentor IA, bloqueio de CPF e checkout demo foram exercitados;
+- emuladores oficiais: regras atualizadas de Firestore e Storage compilaram e os dois serviços iniciaram com sucesso;
+- navegador: cadastro local, catálogo, Mentor IA por aula, bloqueio de CPF e checkout demo foram exercitados;
+- navegador: assinatura Pro liberou seis mentorias; chat humano, agendamento, consumo de crédito e persistência após recarga foram exercitados sem duplicar dados;
 - navegador: o modo seguro mostrou checkout incorporado, resumo, preço server-side e aviso de Public Key ausente sem simular provedor.
 
 O audit completo do repositório ainda aponta avisos na ferramenta compartilhada de desenvolvimento Vinext/RSC. Ela não é publicada no export estático e a auditoria de produção está limpa. A atualização dessa ferramenta foi mantida fora deste trabalho para não alterar a VANT Platform nem a tarefa anterior.
 
 ## Pendências externas honestas
 
-Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação com contas de teste. O roteiro completo está em `docs/production-activation.md`.
+Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação de compra e assinatura com contas de teste. Também é necessário definir a operação da equipe que responderá conversas, confirmará horários e tratará renovação, cancelamento e inadimplência. O roteiro completo está em `docs/production-activation.md`.
 
 Sem essas credenciais não há cobrança real, login Google real, envio real ou homologação. O código fica preparado; a ativação depende das contas externas do proprietário.
 

@@ -24,6 +24,18 @@
     }
   }
 
+  function sanitizeResult(value) {
+    const result = value && typeof value === "object" ? value : {};
+    return {
+      orderId: String(result.orderId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
+      status: ["approved", "pending", "in_process", "rejected", "cancelled"].includes(result.status) ? result.status : "rejected",
+      statusDetail: String(result.statusDetail || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
+      qrCode: String(result.qrCode || "").slice(0, 1500),
+      qrCodeBase64: /^[A-Za-z0-9+/=]{1,200000}$/.test(String(result.qrCodeBase64 || "")) ? String(result.qrCodeBase64) : "",
+      ticketUrl: String(result.ticketUrl || "").slice(0, 500),
+    };
+  }
+
   async function mount({ adapter, config, amount, payer, courseId, coupon, includeBump, onResult, onError }) {
     await unmount();
     const target = document.getElementById("paymentBrick_container");
@@ -56,10 +68,14 @@
         onSubmit: async ({ formData }) => {
           try {
             const result = await adapter.processPayment({ courseId, coupon, includeBump, formData });
-            await onResult(result);
+            await onResult(sanitizeResult(result));
           } catch (error) {
             onError(error);
             throw error;
+          } finally {
+            if (formData && typeof formData === "object") {
+              Object.keys(formData).forEach((key) => { formData[key] = undefined; });
+            }
           }
         },
         onError: (error) => onError(error),
@@ -67,5 +83,38 @@
     });
   }
 
-  window.VantPayments = { mount, unmount };
+  async function mountSubscription({ adapter, config, amount, payer, planId, onResult, onError }) {
+    await unmount();
+    const target = document.getElementById("subscriptionBrick_container");
+    if (!target) return;
+    const publicKey = config?.payments?.mercadoPago?.publicKey;
+    if (!publicKey) throw new Error("Assinaturas temporariamente indisponíveis.");
+    await loadSdk();
+    const mp = new window.MercadoPago(publicKey, { locale: "pt-BR" });
+    const bricks = mp.bricks({ theme: "dark" });
+    controller = await bricks.create("payment", "subscriptionBrick_container", {
+      initialization: { amount: Number(amount), payer: { email: payer?.email || "" } },
+      customization: {
+        visual: { style: { theme: "dark" } },
+        paymentMethods: { creditCard: "all" },
+      },
+      callbacks: {
+        onReady: () => target.removeAttribute("aria-busy"),
+        onSubmit: async ({ formData }) => {
+          try {
+            const result = await adapter.processSubscription({ planId, formData });
+            await onResult(result);
+          } catch (error) {
+            onError(error);
+            throw error;
+          } finally {
+            if (formData && typeof formData === "object") Object.keys(formData).forEach((key) => { formData[key] = undefined; });
+          }
+        },
+        onError,
+      },
+    });
+  }
+
+  window.VantPayments = { mount, mountSubscription, unmount, sanitizeResult };
 }());

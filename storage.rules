@@ -4,7 +4,16 @@ service firebase.storage {
     function signedIn() { return request.auth != null; }
     function admin() { return signedIn() && request.auth.token.admin == true; }
     function enrolled(courseId) {
-      return signedIn() && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
+      return signedIn() && (
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId))
+        || (
+          firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current)
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current).data.status == 'active'
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current).data.expiresAt is timestamp
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current).data.expiresAt > request.time
+          && courseId in firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current).data.courseIds
+        )
+      );
     }
     function safeCourseUpload() {
       return request.resource.size < 500 * 1024 * 1024

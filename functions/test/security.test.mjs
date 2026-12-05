@@ -23,3 +23,27 @@ test("payment backend does not store card token or payer document", () => {
   const createOrder = source.match(/await db\.doc\(`orders\/\$\{orderId\}`\)\.create\(\{([\s\S]*?)\}\);/)?.[1] || "";
   assert.doesNotMatch(createOrder, /token|payer|identification|card/i);
 });
+
+test("subscription backend keeps card data transient and grants only server plans", () => {
+  assert.match(source, /processMarketplaceSubscription/);
+  assert.match(source, /https:\/\/api\.mercadopago\.com\/preapproval/);
+  assert.match(source, /SUBSCRIPTION_PLANS\[planId\]/);
+  assert.match(source, /enforceAppCheck: true/);
+  const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\n {2}\};\n {2}const batch/)?.[1] || "";
+  assert.match(subscriptionRecord, /providerSubscriptionId/);
+  assert.match(subscriptionRecord, /courseIds/);
+  assert.match(subscriptionRecord, /\.\.\.period/);
+  assert.match(source, /expiresAt: Timestamp\.fromDate/);
+  assert.doesNotMatch(subscriptionRecord, /cardToken|card_token|payer_email|paymentMethod/i);
+});
+
+test("subscription lifecycle expires access and follows signed provider events", () => {
+  assert.match(source, /cancelMarketplaceSubscription/);
+  assert.match(source, /body: JSON\.stringify\(\{ status: "canceled" \}\)/);
+  assert.match(source, /subscription_preapproval/);
+  assert.match(source, /subscription_authorized_payment/);
+  assert.match(source, /authorized_payments\//);
+  assert.match(source, /invoice\.payment\?\.status === "approved"/);
+  assert.match(source, /subscriptionIndex/);
+  assert.match(source, /expiresAt: Timestamp/);
+});

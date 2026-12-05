@@ -21,6 +21,7 @@ const whatsappGraphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "
 
 const cleanText = (value, max = 200) => String(value || "").trim().slice(0, max);
 const validId = (value) => /^[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
+const validUid = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !value.includes("/");
 const nowDate = () => new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 function requireAuth(request) {
@@ -182,6 +183,81 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
   };
 });
 
+const SUBSCRIPTION_PLANS = {
+  start: { name: "VANT Pass Start", amount: 49, courseIds: ["2", "3", "7"], liveCredits: 0 },
+  pro: { name: "VANT Pass Pro", amount: 99, courseIds: ["1", "2", "3", "4", "5", "7"], liveCredits: 1 },
+  business: { name: "VANT Pass Business", amount: 199, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 2 },
+};
+
+function subscriptionPeriod(value) {
+  const parsed = new Date(value || Date.now() + 30 * 86400000);
+  const safeDate = Number.isFinite(parsed.getTime()) && parsed.getTime() > Date.now() ? parsed : new Date(Date.now() + 30 * 86400000);
+  return { currentPeriodEnd: safeDate.toISOString(), expiresAt: Timestamp.fromDate(safeDate) };
+}
+
+export const processMarketplaceSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
+  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 20), plan = SUBSCRIPTION_PLANS[planId];
+  if (!plan) throw new HttpsError("invalid-argument", "Plano de assinatura inválido.");
+  const cardToken = cleanText(data.cardToken, 600), paymentMethodId = cleanText(data.paymentMethodId, 40);
+  if (!cardToken || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new HttpsError("invalid-argument", "Dados tokenizados do cartão incompletos.");
+  await enforceCheckoutRate(uid);
+  const subscriptionId = crypto.randomUUID();
+  const response = await fetch("https://api.mercadopago.com/preapproval", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${mercadoPagoAccessToken.value()}`,
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": subscriptionId,
+    },
+    body: JSON.stringify({
+      reason: plan.name,
+      external_reference: subscriptionId,
+      payer_email: email,
+      card_token_id: cardToken,
+      auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.amount, currency_id: "BRL" },
+      back_url: `${appBaseUrl.value().replace(/\/$/, "")}/marketplace.html`,
+      status: "authorized",
+    }),
+  });
+  const provider = await response.json();
+  if (!response.ok || !validId(provider.id) || provider.status !== "authorized") throw new HttpsError("failed-precondition", "O provedor não autorizou a assinatura.");
+  const period = subscriptionPeriod(provider.next_payment_date);
+  const record = {
+    subscriptionId,
+    providerSubscriptionId: String(provider.id),
+    provider: "mercado_pago",
+    planId,
+    status: "active",
+    courseIds: plan.courseIds,
+    liveCredits: plan.liveCredits,
+    ...period,
+    updatedAt: FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
+  };
+  const batch = db.batch();
+  batch.set(db.doc(`users/${uid}/subscriptions/current`), record, { merge: false });
+  batch.set(db.doc(`subscriptionIndex/${provider.id}`), { uid, subscriptionId, planId, providerSubscriptionId: String(provider.id), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+  await batch.commit();
+  return { subscriptionId, planId, status: "active", currentPeriodEnd: period.currentPeriodEnd };
+});
+
+export const cancelMarketplaceSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
+  const { uid } = requireAuth(request), ref = db.doc(`users/${uid}/subscriptions/current`), snapshot = await ref.get(), subscription = snapshot.data();
+  if (!snapshot.exists || subscription?.status !== "active" || !validId(subscription.providerSubscriptionId)) throw new HttpsError("failed-precondition", "Nenhuma assinatura ativa foi encontrada.");
+  const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(subscription.providerSubscriptionId)}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${mercadoPagoAccessToken.value()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "canceled" }),
+  });
+  const provider = await response.json();
+  if (!response.ok || !["cancelled", "canceled"].includes(String(provider.status))) throw new HttpsError("failed-precondition", "O provedor não confirmou o cancelamento.");
+  const batch = db.batch(), now = Timestamp.now();
+  batch.set(ref, { status: "cancelled", liveCredits: 0, expiresAt: now, currentPeriodEnd: now.toDate().toISOString(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(db.doc(`subscriptionIndex/${subscription.providerSubscriptionId}`), { status: "cancelled", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+  return { status: "cancelled" };
+});
+
 function verifyWebhook(req, dataId) {
   const signature = String(req.get("x-signature") || ""), requestId = String(req.get("x-request-id") || "");
   const parts = Object.fromEntries(signature.split(",").map((part) => part.trim().split("=", 2)));
@@ -202,11 +278,60 @@ async function fetchPayment(paymentId) {
   return response.json();
 }
 
+async function fetchMercadoResource(path) {
+  const response = await fetch(`https://api.mercadopago.com/${path}`, { headers: { Authorization: `Bearer ${mercadoPagoAccessToken.value()}` } });
+  if (!response.ok) throw new Error("Provider lookup failed");
+  return response.json();
+}
+
+async function syncProviderSubscription(provider, invoice = null) {
+  if (!validId(provider?.id)) throw new Error("Invalid subscription");
+  const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), plan = SUBSCRIPTION_PLANS[index?.planId];
+  if (!indexSnapshot.exists || !validUid(index?.uid) || !validId(index?.subscriptionId) || !plan) throw new Error("Unknown subscription");
+  if (String(provider.external_reference || "") !== index.subscriptionId) throw new Error("Subscription reference mismatch");
+  if (invoice) {
+    const paid = invoice.payment?.status === "approved", amount = Math.round(Number(invoice.transaction_amount) * 100);
+    if (invoice.currency_id !== "BRL" || amount !== Math.round(plan.amount * 100)) throw new Error("Subscription amount mismatch");
+    if (!paid) return { ignored: true, index };
+  }
+  const active = provider.status === "authorized", period = active ? subscriptionPeriod(provider.next_payment_date) : { currentPeriodEnd: new Date().toISOString(), expiresAt: Timestamp.now() };
+  const ref = db.doc(`users/${index.uid}/subscriptions/current`), current = await ref.get();
+  if (!current.exists || current.data()?.subscriptionId !== index.subscriptionId || current.data()?.providerSubscriptionId !== String(provider.id)) throw new Error("Subscription owner mismatch");
+  const update = { status: active ? "active" : "inactive", ...period, updatedAt: FieldValue.serverTimestamp() };
+  if (invoice && active) update.liveCredits = plan.liveCredits;
+  const batch = db.batch();
+  batch.set(ref, update, { merge: true });
+  batch.set(indexRef, { status: update.status, currentPeriodEnd: period.currentPeriodEnd, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+  return { ignored: false, index };
+}
+
+async function handleSubscriptionWebhook(topic, resourceId) {
+  let provider, invoice = null;
+  if (topic === "subscription_authorized_payment") {
+    invoice = await fetchMercadoResource(`authorized_payments/${encodeURIComponent(resourceId)}`);
+    if (!validId(invoice.preapproval_id)) throw new Error("Invalid preapproval");
+    provider = await fetchMercadoResource(`preapproval/${encodeURIComponent(invoice.preapproval_id)}`);
+  } else {
+    provider = await fetchMercadoResource(`preapproval/${encodeURIComponent(resourceId)}`);
+  }
+  const eventRef = db.doc(`webhookEvents/subscription_${resourceId}_${cleanText(topic, 40)}`), previous = await eventRef.get();
+  if (previous.data()?.status === "processed") return "Duplicate";
+  await eventRef.set({ resourceId, topic, status: "received", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const result = await syncProviderSubscription(provider, invoice);
+  await eventRef.set({ status: "processed", ignored: result.ignored, processedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return "OK";
+}
+
 export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoPagoAccessToken, mercadoPagoWebhookSecret] }, async (req, res) => {
   if (req.method !== "POST") { res.status(405).send("Method Not Allowed"); return; }
-  const paymentId = String(req.query["data.id"] || req.body?.data?.id || "");
+  const paymentId = String(req.query["data.id"] || req.body?.data?.id || ""), topic = cleanText(req.query.type || req.body?.type, 50);
   if (!validId(paymentId) || !verifyWebhook(req, paymentId)) { res.status(401).send("Invalid signature"); return; }
   try {
+    if (["subscription_preapproval", "subscription_authorized_payment"].includes(topic)) {
+      res.status(200).send(await handleSubscriptionWebhook(topic, paymentId)); return;
+    }
+    if (topic && topic !== "payment") { res.status(202).send("Ignored topic"); return; }
     const payment = await fetchPayment(paymentId), orderId = String(payment.external_reference || "");
     if (!validId(orderId)) { res.status(202).send("Ignored"); return; }
     const orderRef = db.doc(`orders/${orderId}`), orderSnapshot = await orderRef.get();

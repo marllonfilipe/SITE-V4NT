@@ -14,5 +14,10 @@
   ],
   "products": [
     { "id": "order-bump", "title": "Pacote de templates comerciais", "priceCents": 9700, "active": true }
+  ],
+  "subscriptionPlans": [
+    { "id": "start", "name": "VANT Pass Start", "price": 49, "courseIds": ["2", "3", "7"], "liveCredits": 0, "description": "Fundamentos para organizar processo, CRM e prospecção.", "active": true },
+    { "id": "pro", "name": "VANT Pass Pro", "price": 99, "courseIds": ["1", "2", "3", "4", "5", "7"], "liveCredits": 1, "description": "Operação completa, Mentor IA e um encontro ao vivo por mês.", "active": true },
+    { "id": "business", "name": "VANT Pass Business", "price": 199, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 2, "description": "Catálogo completo e dois encontros ao vivo por mês.", "active": true }
   ]
 }

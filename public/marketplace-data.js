@@ -168,6 +168,9 @@
       async loadSharedState() {
         return safeJson(localStorage.getItem(key("shared")), null);
       },
+      async loadSubscriptionPlans() {
+        return safeJson(localStorage.getItem(key("shared")), null)?.subscriptionPlans || null;
+      },
       async saveSharedState(value) {
         localStorage.setItem(key("shared"), JSON.stringify(value));
       },
@@ -179,7 +182,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

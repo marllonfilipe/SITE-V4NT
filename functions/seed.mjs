@@ -26,6 +26,10 @@ for (const item of seed.products) {
   const { id, ...data } = item;
   batch.set(db.doc(`products/${id}`), { ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 }
+for (const item of seed.subscriptionPlans || []) {
+  const { id, ...data } = item;
+  batch.set(db.doc(`subscriptionPlans/${id}`), { ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+}
 
 await batch.commit();
-console.log(`Catálogo VANT carregado em ${projectId}: ${seed.catalog.length} mentorias.`);
+console.log(`Marketplace VANT carregado em ${projectId}: ${seed.catalog.length} mentorias e ${(seed.subscriptionPlans || []).length} planos.`);

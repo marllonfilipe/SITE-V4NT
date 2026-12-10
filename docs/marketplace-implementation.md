@@ -1,8 +1,8 @@
 # V4NT Marketplace — relatório de implementação
 
-Validado em 4 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
+Validado em 10 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
 
-O modo `local` permanece como demonstração isolada e sem cobrança. O modo `firebase` ativa a fundação de produção e falha de forma fechada se o adaptador seguro não estiver disponível. Nenhuma homologação externa é simulada.
+O modo `local` permanece como avaliação isolada e sem cobrança. O modo `firebase` ativa a fundação de produção e falha de forma fechada se o adaptador seguro não estiver disponível. Nenhuma homologação externa é simulada.
 
 ## Missão 01 — Loja e vendas
 
@@ -12,7 +12,7 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 - Pix, código copia-e-cola e resultado exibidos no próprio Marketplace; boleto pode abrir apenas o documento HTTPS do provedor;
 - preço, cupom e adicional recalculados na Cloud Function, nunca confiados ao navegador;
 - limite de tentativas, idempotência, moeda BRL, webhook HMAC, conferência de valor e matrícula somente para `approved`;
-- modo local continua claramente marcado como `CHECKOUT DEMO`.
+- checkout redesenhado com acabamento premium, hierarquia visual mais clara e sem rótulos de demonstração na interface.
 
 ## Missão 02 — Aluno e identidade
 
@@ -21,7 +21,7 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 - biblioteca, progresso, pedidos e matrículas separados em subcoleções protegidas;
 - perfil inclui WhatsApp com DDI e consentimento transacional revogável;
 - regras impedem que o aluno crie pedido, matrícula ou acesso pago;
-- modo local mantém PBKDF2, isolamento por conta e ausência de credenciais de demonstração na tela.
+- modo local mantém PBKDF2, isolamento por conta e ausência de credenciais expostas na tela.
 
 ## Missão 03 — Dados, administração e segurança
 
@@ -36,7 +36,7 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 ## Missão 04 — Inteligência e automação
 
 - núcleo VANT determinístico, local e sem provedor: ranqueia o catálogo, recomenda plano e calcula Revenue Score;
-- Mentor IA redesenhado como chat por mentoria e aula, com respostas contextualizadas, atalhos de aplicação e acesso direto ao mentor humano;
+- Mentor IA redesenhado como chat completo, com múltiplas conversas persistentes, histórico, contexto por mentoria/aula, respostas contextualizadas, atalhos de aplicação e acesso direto ao mentor humano;
 - perguntas são limitadas, limpas e bloqueadas quando contêm CPF, cartão, senha, token ou chave de API;
 - nenhuma chamada externa existe no núcleo de inteligência;
 - matrícula aprovada gera evento idempotente de comunicação;
@@ -45,13 +45,15 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 
 ## Evolução — VANT Pass e mentoria ao vivo
 
-- nova aba de assinaturas com planos Start, Pro e Business e bibliotecas liberadas conforme o plano;
+- nova aba premium de assinaturas com planos Start, Pro e Business, prévia e biblioteca de cursos liberada conforme o plano;
+- administrador pode incluir ou remover cursos de cada plano; a seleção pública e o backend de cobrança leem a mesma configuração autoritativa;
 - acesso a curso e arquivo protegido por compra individual ou assinatura ativa, tanto no Firestore quanto no Storage;
 - cobrança recorrente nativa e incorporada com Mercado Pago, sem Checkout Pro e sem redirecionamento;
 - plano, preço, cursos e créditos definidos exclusivamente no backend;
 - expiração aplicada nas regras de banco e arquivos, renovação e cancelamento sincronizados por webhook assinado;
 - cancelamento chama o provedor e só remove o acesso após confirmação;
-- chat humano separado por mentoria, com bloqueio de dados sensíveis, persistência isolada por aluno e autor protegido pelas regras;
+- chat humano separado por mentoria, liberado tanto por compra avulsa quanto por assinatura e exibido com cadeado quando não há acesso;
+- conversas bloqueiam dados sensíveis, persistem isoladas por aluno e mantêm o autor protegido pelas regras;
 - solicitação de encontro por data, período e assunto, com consumo de crédito ao vivo e estados controlados;
 - navegador recebe somente o resultado sanitizado; cartão, CVV, token, documento e método de pagamento não são persistidos no Marketplace;
 - layout, navegação, cores, tipografia, cartões e comportamento responsivo seguem o design existente.
@@ -65,7 +67,7 @@ O modo `local` permanece como demonstração isolada e sem cobrança. O modo `fi
 - `npm audit --omit=dev`: zero vulnerabilidades em dependências de produção do site;
 - `functions/npm audit --omit=dev`: zero vulnerabilidades no backend;
 - emuladores oficiais: regras atualizadas de Firestore e Storage compilaram e os dois serviços iniciaram com sucesso;
-- navegador: cadastro local, catálogo, Mentor IA por aula, bloqueio de CPF e checkout demo foram exercitados;
+- navegador: cadastro local, catálogo, múltiplos chats do Mentor IA, bloqueio de CPF e checkout premium foram exercitados;
 - navegador: assinatura Pro liberou seis mentorias; chat humano, agendamento, consumo de crédito e persistência após recarga foram exercitados sem duplicar dados;
 - navegador: o modo seguro mostrou checkout incorporado, resumo, preço server-side e aviso de Public Key ausente sem simular provedor.
 
@@ -84,4 +86,4 @@ Sem essas credenciais não há cobrança real, login Google real, envio real ou 
 - senha: `123456`;
 - papel: aluno, sem acesso administrativo.
 
-Esta credencial é intencionalmente pública e serve somente ao modo local de demonstração. Cada navegador mantém seu próprio progresso; ela não cria usuário no Firebase nem concede acesso a dados compartilhados ou de produção. No código executável fica apenas o verificador PBKDF2 com salt, nunca a senha em texto puro.
+Esta credencial é intencionalmente pública e serve somente à avaliação local. Cada navegador mantém seu próprio progresso; ela não cria usuário no Firebase nem concede acesso a dados compartilhados ou de produção. No código executável fica apenas o verificador PBKDF2 com salt, nunca a senha em texto puro.

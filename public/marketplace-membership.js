@@ -1,239 +1,41 @@
 /* eslint-disable no-undef, @typescript-eslint/no-unused-vars */
-const SUBSCRIPTION_PLANS = [
-  { id: "start", name: "Start", price: 49, courseIds: [2, 3, 7], liveCredits: 0, description: "Fundamentos para organizar processo, CRM e prospecção." },
-  { id: "pro", name: "Pro", price: 99, courseIds: [1, 2, 3, 4, 5, 7], liveCredits: 1, featured: true, description: "Operação completa, Mentor IA e um encontro ao vivo por mês." },
-  { id: "business", name: "Business", price: 199, courseIds: [1, 2, 3, 4, 5, 6, 7, 8], liveCredits: 2, description: "Catálogo completo e dois encontros ao vivo por mês." },
+const SUBSCRIPTION_PLANS=[
+ {id:"start",name:"Start",price:49,courseIds:[2,3,7],liveCredits:0,description:"Fundamentos para organizar processo, CRM e prospecção."},
+ {id:"pro",name:"Pro",price:99,courseIds:[1,2,3,4,5,7],liveCredits:1,featured:true,description:"Operação completa, Mentor IA e um encontro ao vivo por mês."},
+ {id:"business",name:"Business",price:199,courseIds:[1,2,3,4,5,6,7,8],liveCredits:2,description:"Catálogo completo e dois encontros ao vivo por mês."}
 ];
+let membership={planId:"none",status:"inactive",renewalAt:"",granted:[],purchased:[],liveCredits:0},aiCourseId=1,supportCourseId=1,mentorThreads={},mentorRequests=[],aiChats=[],activeAiChatId="",planPreviewId="pro";
+const planById=id=>SUBSCRIPTION_PLANS.find(plan=>plan.id===id),activePlan=()=>membership.status==="active"?planById(membership.planId):null;
+const accessibleCourses=()=>PUB().filter(course=>hasAccess(course.id)),planCourses=plan=>(plan?.courseIds||[]).map(id=>fm(id)).filter(course=>course?.pub!==false);
 
-let membership = { planId: "none", status: "inactive", renewalAt: "", granted: [], purchased: [], liveCredits: 0 };
-let aiCourseId = 1;
-let supportCourseId = 1;
-let mentorThreads = {};
-let mentorRequests = [];
+function safeMentorText(value,limit=1200){return String(value||"").replace(/[<>]/g,"").replace(/\s+/g," ").trim().slice(0,limit)}
+function configureSubscriptionPlans(value){if(!Array.isArray(value))return;value.forEach(input=>{const plan=planById(String(input?.id||""));if(!plan)return;const ids=Array.isArray(input.courseIds)?[...new Set(input.courseIds.map(Number).filter(id=>Number.isFinite(id)&&fm(id)))].slice(0,30):[];if(ids.length)plan.courseIds=ids;if(Number(input.price)>0)plan.price=Math.round(Number(input.price)*100)/100;if(Number.isFinite(Number(input.liveCredits)))plan.liveCredits=Math.max(0,Math.min(20,Math.round(Number(input.liveCredits))));if(input.description)plan.description=safeMentorText(input.description,180)})}
+function subscriptionPlansState(){return SUBSCRIPTION_PLANS.map(plan=>({id:plan.id,name:plan.name,price:plan.price,courseIds:[...plan.courseIds],liveCredits:plan.liveCredits,description:plan.description,active:true}))}
+function hasAccess(id){const courseId=Number(id);return own.has(courseId)||!!activePlan()?.courseIds.includes(courseId)}
+function normalizeMembership(value){const plan=planById(value?.planId),status=value?.status==="active"&&plan?"active":"inactive",granted=value?.courseIds||value?.granted;return{planId:status==="active"?plan.id:"none",status,renewalAt:status==="active"?String(value?.renewalAt||"").slice(0,30):"",granted:Array.isArray(granted)?granted.map(Number).filter(Number.isFinite).slice(0,30):[],purchased:Array.isArray(value?.purchased)?value.purchased.map(Number).filter(Number.isFinite).slice(0,100):[...own],liveCredits:status==="active"?Math.max(0,Math.min(plan.liveCredits,Number(value?.liveCredits??plan.liveCredits))):0}}
+function applyMembership(value){const previous=membership.granted||[],purchased=new Set(value?.purchased||membership.purchased||[...own].filter(id=>!previous.includes(id)));previous.forEach(id=>{if(!purchased.has(Number(id)))own.delete(Number(id))});membership=normalizeMembership({...value,purchased:[...purchased]});const plan=activePlan();membership.granted=membership.granted.length?membership.granted:plan?[...plan.courseIds]:[];membership.granted.forEach(id=>own.add(Number(id)))}
+function membershipState(){return{...membership,granted:[...membership.granted],purchased:[...membership.purchased]}}
+function safeThreads(value){if(!value||typeof value!=="object"||Array.isArray(value))return{};return Object.fromEntries(Object.entries(value).slice(0,12).map(([key,messages])=>[String(Number(key)),Array.isArray(messages)?messages.slice(-30).map(message=>({role:message?.role==="mentor"?"mentor":message?.role==="system"?"system":"student",text:safeMentorText(message?.text),at:String(message?.at||"").slice(0,30)})).filter(message=>message.text):[]]))}
+function safeRequests(value){return Array.isArray(value)?value.slice(-20).map(request=>({id:String(request?.id||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,40),courseId:Number(request?.courseId),date:String(request?.date||"").slice(0,10),period:["manha","tarde","noite"].includes(request?.period)?request.period:"tarde",topic:safeMentorText(request?.topic,280),status:["requested","confirmed","completed","cancelled"].includes(request?.status)?request.status:"requested",createdAt:String(request?.createdAt||"").slice(0,30)})).filter(request=>Number.isFinite(request.courseId)&&request.id):[]}
+function safeAiChats(value,legacy=[]){const chats=(Array.isArray(value)?value:[]).slice(-12).map(chat=>({id:String(chat?.id||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,40),title:safeMentorText(chat?.title||"Nova conversa",56),courseId:Number(chat?.courseId),lessonIndex:Math.max(0,Number(chat?.lessonIndex)||0),updatedAt:String(chat?.updatedAt||"").slice(0,30),messages:(Array.isArray(chat?.messages)?chat.messages:[]).slice(-24).map(message=>({role:["assistant","user"].includes(message?.role)?message.role:message?.role==="me"?"user":"assistant",text:safeMentorText(message?.text),at:String(message?.at||"").slice(0,30)})).filter(message=>message.text)})).filter(chat=>chat.id&&Number.isFinite(chat.courseId));if(chats.length||!Array.isArray(legacy)||!legacy.length)return chats;return[{id:`AI-${Date.now().toString(36)}`,title:"Primeira conversa",courseId:Number(aiCourseId)||1,lessonIndex:0,updatedAt:new Date().toISOString(),messages:legacy.slice(-24).map(message=>({role:message.role==="me"?"user":"assistant",text:safeMentorText(message.text),at:""})).filter(message=>message.text)}]}
+function newAiChat(courseId=aiCourseId){const course=fm(courseId)||accessibleCourses()[0]||PUB()[0],chat={id:`AI-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,6)}`,title:"Nova conversa",courseId:course?.id||1,lessonIndex:0,updatedAt:new Date().toISOString(),messages:[{role:"assistant",text:`Olá! Estou pronto para estudar ${course?.t||"o conteúdo VANT"} com você. Qual ponto quer entender ou aplicar?`,at:new Date().toISOString()}]};aiChats.push(chat);aiChats=aiChats.slice(-12);activeAiChatId=chat.id;aiCourseId=chat.courseId;return chat}
+function currentAiChat(){let chat=aiChats.find(item=>item.id===activeAiChatId);if(!chat)chat=aiChats[aiChats.length-1]||newAiChat();activeAiChatId=chat.id;aiCourseId=chat.courseId;return chat}
 
-const planById = id => SUBSCRIPTION_PLANS.find(plan => plan.id === id);
-const activePlan = () => membership.status === "active" ? planById(membership.planId) : null;
-const accessibleCourses = () => PUB().filter(course => hasAccess(course.id));
+function planCourseStrip(plan){const courses=planCourses(plan).slice(0,4);return`<div class="plan-course-strip">${courses.map(course=>`<button data-id="${course.id}" title="${esc(course.t)}"><span class="plan-thumb" style="--c1:${course.c}66">${pt(course.id)}</span><span>${esc(course.t)}</span></button>`).join("")}${plan.courseIds.length>courses.length?`<span class="plan-more">+${plan.courseIds.length-courses.length}</span>`:""}</div>`}
+function planLibrary(plan,current){const courses=planCourses(plan);if(!courses.length)return"";return`<section class="plan-library"><div class="plan-library-head"><div><span class="eyebrow">${current?"SUA BIBLIOTECA":`BIBLIOTECA ${esc(plan.name).toUpperCase()}`}</span><h2>${current?"Continue aprendendo no seu plano":"Cursos incluídos neste plano"}</h2><p>${courses.length} formações conectadas para evoluir sua operação comercial.</p></div>${current?`<span class="plan-access">Acesso liberado</span>`:""}</div><div class="grid plan-library-grid">${courses.map(course=>card(course)).join("")}</div></section>`}
+function renderSubscriptions(){const current=activePlan(),preview=planById(current?.id||planPreviewId)||SUBSCRIPTION_PLANS[1];document.body.dataset.v="plans";$("#hero").style.display="none";$("#main").innerHTML=`<div class="sub-shell"><section class="sub-hero"><div class="sub-glow"></div><div class="sub-copy"><span class="eyebrow">VANT PASS</span><h1>Conhecimento para transformar sua operação.</h1><p>Escolha seu plano e libere uma biblioteca completa de cursos, Mentor IA contextual e encontros com especialistas.</p><div class="sub-trust"><span>✓ Checkout protegido</span><span>✓ Cancele quando quiser</span><span>✓ Acesso imediato</span></div></div>${current?`<div class="sub-current"><div><span>PLANO ATUAL</span><b>VANT Pass ${esc(current.name)}</b><small>${membership.granted.length} cursos liberados</small></div><div class="sub-current-metrics"><div><b>${membership.liveCredits}</b><span>créditos ao vivo</span></div><div><b>${membership.renewalAt?new Date(membership.renewalAt).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}):"Ativo"}</b><span>próxima renovação</span></div></div></div>`:`<div class="sub-visual"><span class="sub-orbit one"></span><span class="sub-orbit two"></span><b>VANT</b><small>PASS</small></div>`}</section><div class="sub-grid">${SUBSCRIPTION_PLANS.map(plan=>`<article class="sub-card ${plan.featured?"featured":""} ${current?.id===plan.id?"current":""}">${plan.featured?'<span class="sub-badge">MAIS ESCOLHIDO</span>':""}<div class="sub-card-top"><span class="sub-plan-icon">${plan.name[0]}</span><div><h2>${esc(plan.name)}</h2><p>${esc(plan.description)}</p></div></div><div class="sub-price"><b>${brl(plan.price)}</b><span>por mês</span></div><ul><li><b>${plan.courseIds.length}</b> cursos na biblioteca</li><li>Mentor IA em todas as aulas</li><li>${plan.liveCredits?`<b>${plan.liveCredits}</b> encontro(s) ao vivo por mês`:"Mentoria ao vivo sob demanda"}</li><li>Certificados e materiais exclusivos</li></ul>${planCourseStrip(plan)}<button class="btn ${current?.id===plan.id?"s":"p"}" data-subscribe="${plan.id}" ${current?.id===plan.id?"disabled":""}>${current?.id===plan.id?"Seu plano atual":"Escolher "+esc(plan.name)}</button><button class="sub-link" data-plan-courses="${plan.id}">Explorar biblioteca</button></article>`).join("")}</div>${planLibrary(preview,current?.id===preview.id)}${current?'<button class="lk sub-cancel" data-cancel-plan>Cancelar assinatura</button>':""}<section class="sub-security"><span class="security-mark">◆</span><div><b>Seus dados financeiros ficam protegidos</b><span>Cartão e CVV são processados diretamente pelo Mercado Pago. O Marketplace recebe apenas a confirmação necessária para liberar seu acesso.</span></div></section></div>`}
 
-function hasAccess(id) {
-  const courseId = Number(id);
-  return own.has(courseId) || !!activePlan()?.courseIds.includes(courseId);
-}
+async function activateSubscription(planId){const plan=planById(planId);if(!plan)return toast("Plano inválido.");if(dataAdapter.provider==="firebase"){document.body.dataset.page="co";$("#co").innerHTML=`<div class="co-top"><button class="btn s" data-subscription-back>Voltar</button><div class="brand"><span class="logo" role="img" aria-label="VANT"></span></div><span class="status-pill">ASSINATURA PROTEGIDA</span></div><div class="co-grid"><section class="box"><h2>Assinar VANT Pass ${esc(plan.name)}</h2><p style="color:var(--steel)">O Mercado Pago processa os dados financeiros diretamente e a VANT não armazena cartão ou CVV.</p><div id="subscriptionBrick_container" aria-live="polite" aria-busy="true"></div><p class="err" id="subscription-error" role="alert"></p></section><aside class="box sum"><h2>${esc(plan.name)}</h2><div class="total"><span>Assinatura mensal</span><b>${brl(plan.price)}</b></div><ul><li>${plan.courseIds.length} cursos</li><li>${plan.liveCredits} encontro(s) ao vivo por mês</li><li>Cancelamento a qualquer momento</li></ul></aside></div>`;try{await window.VantPayments.mountSubscription({adapter:dataAdapter,config:MARKET_CONFIG,amount:plan.price,payer:user,planId:plan.id,onResult:result=>finishSubscription(plan,result),onError:error=>{const field=$("#subscription-error");if(field)field.textContent=error?.message||"Não foi possível criar a assinatura."}})}catch(error){$("#subscription-error").textContent=error?.message||"Assinaturas indisponíveis."}return}try{const result=await dataAdapter.processSubscription({planId:plan.id});if(result?.status!=="active")throw new Error("A assinatura ainda não foi confirmada.");applyMembership({planId:plan.id,status:"active",renewalAt:result.currentPeriodEnd||new Date(Date.now()+30*86400000).toISOString(),purchased:membership.purchased.length?membership.purchased:[...own],liveCredits:plan.liveCredits});planPreviewId=plan.id;saveState();renderSubscriptions();renderPM();toast(`Plano ${plan.name} ativado. Biblioteca liberada.`)}catch(error){toast(error?.message||"Não foi possível ativar a assinatura.")}}
+async function finishSubscription(plan,result){if(result?.status!=="active")throw new Error("A assinatura ainda não foi autorizada.");applyMembership({planId:plan.id,status:"active",renewalAt:result.currentPeriodEnd,purchased:membership.purchased.length?membership.purchased:[...own],liveCredits:plan.liveCredits});await window.VantPayments.unmount();planPreviewId=plan.id;saveState();view="plans";document.body.dataset.page="home";render();toast(`Plano ${plan.name} ativado. Biblioteca liberada.`)}
+async function cancelSubscription(){if(!activePlan())return;try{const result=await dataAdapter.cancelSubscription();if(result?.status!=="cancelled")throw new Error("O cancelamento ainda não foi confirmado.");const purchased=new Set(membership.purchased||[]);(membership.granted||[]).forEach(id=>{if(!purchased.has(Number(id)))own.delete(Number(id))});membership={planId:"none",status:"inactive",renewalAt:"",granted:[],purchased:[...purchased],liveCredits:0};saveState();renderSubscriptions();renderPM();toast("Assinatura cancelada.")}catch(error){toast(error?.message||"Não foi possível cancelar a assinatura.")}}
 
-function normalizeMembership(value) {
-  const plan = planById(value?.planId);
-  const status = value?.status === "active" && plan ? "active" : "inactive";
-  return {
-    planId: status === "active" ? plan.id : "none",
-    status,
-    renewalAt: status === "active" ? String(value?.renewalAt || "").slice(0, 30) : "",
-    granted: Array.isArray(value?.granted) ? value.granted.map(Number).filter(Number.isFinite).slice(0, 20) : [],
-    purchased: Array.isArray(value?.purchased) ? value.purchased.map(Number).filter(Number.isFinite).slice(0, 100) : [...own],
-    liveCredits: status === "active" ? Math.max(0, Math.min(plan.liveCredits, Number(value?.liveCredits ?? plan.liveCredits))) : 0,
-  };
-}
+function renderAiTutor(){const courses=accessibleCourses(),chat=currentAiChat(),selected=courses.find(course=>course.id===Number(chat.courseId))||courses[0]||PUB()[0];if(selected){chat.courseId=selected.id;aiCourseId=selected.id}const lessons=selected?.L?.map((lesson,index)=>`<option value="${index}" ${index===chat.lessonIndex?"selected":""}>${index+1}. ${esc(lesson[0])}</option>`).join("")||"",history=[...aiChats].reverse();$("#main").innerHTML=`<div class="ai-workspace"><aside class="ai-sidebar"><div class="ai-brand"><span class="ai-mark">V</span><div><b>Mentor IA</b><small>Inteligência VANT</small></div></div><button class="ai-new" data-ai-new><span>＋</span> Nova conversa</button><div class="ai-history"><small>CONVERSAS</small>${history.map(item=>`<button class="ai-history-item" data-ai-chat="${item.id}" aria-current="${item.id===chat.id}"><span>◫</span><span><b>${esc(item.title)}</b><small>${esc(fm(item.courseId)?.t||"Mentoria VANT")}</small></span><i data-ai-delete="${item.id}" aria-label="Excluir conversa">×</i></button>`).join("")}</div><div class="ai-sidebar-foot"><button data-support="${selected?.id||1}"><span class="avatar">${esc((P[selected?.id]?.n||"M")[0])}</span><span><b>Mentor humano</b><small>Continuar com especialista</small></span></button></div></aside><section class="ai-chat"><header class="ai-chat-head"><div><span class="ai-status"></span><b>${esc(chat.title)}</b><small>${esc(selected?.t||"Catálogo VANT")}</small></div><div class="ai-context"><label><span>Mentoria</span><select id="mentor-course">${courses.map(course=>`<option value="${course.id}" ${course.id===selected?.id?"selected":""}>${esc(course.t)}</option>`).join("")}</select></label><label><span>Aula</span><select id="mentor-lesson">${lessons}</select></label></div></header><div class="ai-messages" id="mentor-log">${chat.messages.map(message=>`<article class="ai-message ${message.role}"><div class="ai-message-avatar">${message.role==="assistant"?"V":esc((user.name||"V")[0].toUpperCase())}</div><div><b>${message.role==="assistant"?"Mentor IA":"Você"}</b><p>${esc(message.text)}</p></div></article>`).join("")}</div><div class="ai-bottom">${chat.messages.length<=2?`<div class="ai-suggestions"><button data-ai-prompt="Explique esta aula de forma simples.">Explicar esta aula</button><button data-ai-prompt="Dê um exemplo prático para minha empresa.">Trazer exemplo prático</button><button data-ai-prompt="Crie um plano de ação com próximos passos.">Criar plano de ação</button></div>`:""}<div class="ai-composer"><textarea id="mentor-q" rows="1" maxlength="600" placeholder="Pergunte qualquer coisa sobre esta aula…" aria-label="Mensagem para o Mentor IA"></textarea><button data-act="mentor-send" aria-label="Enviar mensagem">↑</button></div><small>O Mentor IA usa o conteúdo da VANT. Não envie dados pessoais ou financeiros.</small></div></section></div>`;requestAnimationFrame(()=>{const log=$("#mentor-log");if(log)log.scrollTop=log.scrollHeight})}
+function sendAiTutor(){const input=$("#mentor-q"),question=safeMentorText(input?.value,600);if(!question)return toast("Escreva uma dúvida sobre a aula.");const chat=currentAiChat(),course=fm(chat.courseId)||PUB()[0];chat.lessonIndex=Math.max(0,Number($("#mentor-lesson")?.value||chat.lessonIndex||0));chat.messages.push({role:"user",text:question,at:new Date().toISOString()},{role:"assistant",text:intelligence.answer(question,{courseId:course?.id,lessonIndex:chat.lessonIndex}),at:new Date().toISOString()});chat.messages=chat.messages.slice(-24);chat.updatedAt=new Date().toISOString();if(chat.title==="Nova conversa")chat.title=safeMentorText(question,44)||"Nova conversa";mentorHistory=chat.messages.map(message=>({role:message.role==="user"?"me":"bot",text:message.text,courseId:chat.courseId})).slice(-24);saveState();renderAiTutor();$("#mentor-q")?.focus()}
 
-function applyMembership(value) {
-  const previous = membership.granted || [];
-  const purchased = new Set(value?.purchased || membership.purchased || [...own].filter(id => !previous.includes(id)));
-  previous.forEach(id => { if (!purchased.has(Number(id))) own.delete(Number(id)); });
-  membership = normalizeMembership({ ...value, purchased: [...purchased] });
-  const plan = activePlan();
-  membership.granted = plan ? [...plan.courseIds] : [];
-  membership.granted.forEach(id => own.add(Number(id)));
-}
+function threadFor(courseId){const key=String(Number(courseId));mentorThreads[key]||=[{role:"system",text:"Canal aberto com a equipe de mentoria VANT. Envie sua dúvida ou solicite um horário.",at:new Date().toISOString()}];return mentorThreads[key]}
+function renderMentorDesk(){document.body.dataset.v="support";$("#hero").style.display="none";const courses=accessibleCourses(),selected=courses.find(course=>course.id===Number(supportCourseId))||courses[0];if(selected)supportCourseId=selected.id;if(!selected){$("#main").innerHTML=`<div class="support-shell locked"><aside class="support-list"><div class="support-brand"><span class="ai-mark">V</span><div><b>Mentores VANT</b><small>Atendimento especializado</small></div></div><span class="support-label">CONVERSAS</span><div class="locked-conversation"><span class="avatar">V</span><span><b>Seu mentor</b><small>Canal ainda bloqueado</small></span></div></aside><section class="support-chat support-locked"><div class="lock-symbol">🔒</div><span class="eyebrow">ACESSO RESTRITO</span><h1>Seu chat com o mentor começa aqui.</h1><p>Compre uma mentoria avulsa ou assine um plano para liberar a conversa e solicitar encontros ao vivo.</p><div class="btns"><button class="btn p" data-v="home">Explorar mentorias</button><button class="btn s" data-v="plans">Ver assinaturas</button></div></section><aside class="schedule-card locked-card"><span>🔒</span><h2>Agendamento bloqueado</h2><p>O calendário será liberado junto com seu acesso à mentoria.</p></aside></div>`;return}const messages=threadFor(selected.id),requests=mentorRequests.filter(request=>request.courseId===selected.id).slice().reverse(),mentor=P[selected.id],individual=membership.purchased.includes(selected.id)||(!membership.granted.includes(selected.id)&&own.has(selected.id));$("#main").innerHTML=`<div class="support-shell"><aside class="support-list"><div class="support-brand"><span class="ai-mark">V</span><div><b>Mentores VANT</b><small>Atendimento especializado</small></div></div><span class="support-label">CONVERSAS</span>${courses.map(course=>{const thread=mentorThreads[String(course.id)]||[],last=thread[thread.length-1];return`<button data-support-course="${course.id}" aria-current="${course.id===selected.id}"><span class="avatar">${esc((P[course.id]?.n||"M")[0])}</span><span><b>${esc(P[course.id]?.n||"Mentor VANT")}</b><small>${esc(last?.text||course.t)}</small></span></button>`}).join("")}</aside><section class="support-chat"><div class="support-top"><div class="support-person"><span class="avatar">${esc((mentor?.n||"M")[0])}</span><div><b>${esc(mentor?.n||"Mentor VANT")}</b><small><span class="ai-status"></span>${esc(selected.t)} · responde em horário comercial</small></div></div><button class="btn s" data-open-schedule>Agendar encontro</button></div><div class="support-log">${messages.map(message=>`<div class="support-msg ${message.role==="student"?"me":message.role}"><div><b>${message.role==="student"?"Você":message.role==="mentor"?esc(mentor?.n||"Mentor"):"VANT"}</b><p>${esc(message.text)}</p><small>${message.at?new Date(message.at).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}</small></div></div>`).join("")}</div><div class="support-compose"><textarea id="support-message" rows="1" maxlength="1200" placeholder="Escreva uma mensagem para ${esc((mentor?.n||"o mentor").split(" ")[0])}…"></textarea><button data-support-send aria-label="Enviar mensagem">↑</button></div></section><aside class="schedule-card" id="schedule-card"><div class="schedule-head"><span>◷</span><div><h2>Encontro ao vivo</h2><p>${individual?"Disponível para sua mentoria avulsa":membership.liveCredits?`${membership.liveCredits} crédito(s) do plano disponível(is)`:"Disponibilidade sob consulta"}</p></div></div><label>Data preferida<input id="schedule-date" type="date" min="${new Date(Date.now()+86400000).toISOString().slice(0,10)}"></label><label>Período<select id="schedule-period"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select></label><label>Objetivo do encontro<textarea id="schedule-topic" rows="3" maxlength="280" placeholder="Conte ao mentor o que você quer resolver"></textarea></label><button class="btn p" data-schedule-request>Solicitar horário</button>${requests.length?`<div class="request-list"><span>SUAS SOLICITAÇÕES</span>${requests.map(request=>`<div><b>${esc(request.date)} · ${esc(request.period)}</b><small>${request.status==="requested"?"Aguardando confirmação":esc(request.status)}</small></div>`).join("")}</div>`:""}</aside></div>`;requestAnimationFrame(()=>{const log=document.querySelector(".support-log");if(log)log.scrollTop=log.scrollHeight})}
+async function sendSupportMessage(){const text=safeMentorText($("#support-message")?.value);if(!text)return toast("Escreva uma mensagem para o mentor.");if(intelligence.containsSensitiveData(text))return toast("Remova dados confidenciais antes de enviar.");try{const message=await dataAdapter.createMentorMessage({courseId:supportCourseId,text}),thread=threadFor(supportCourseId);thread.push({role:"student",text:message.text||text,at:message.createdAt||new Date().toISOString()},{role:"system",text:"Mensagem recebida. A equipe de mentoria responderá por este canal.",at:new Date().toISOString()});mentorThreads[String(supportCourseId)]=thread.slice(-30);saveState();renderMentorDesk()}catch(error){toast(error?.message||"Não foi possível enviar a mensagem.")}}
+async function requestLiveMentor(){const date=String($("#schedule-date")?.value||""),period=$("#schedule-period")?.value,topic=safeMentorText($("#schedule-topic")?.value,280);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<=new Date().toISOString().slice(0,10))return toast("Escolha uma data futura.");if(!topic)return toast("Explique o assunto do encontro.");try{const request=await dataAdapter.createMentorRequest({courseId:supportCourseId,date,period,topic});mentorRequests.push(request);mentorRequests=mentorRequests.slice(-20);threadFor(supportCourseId).push({role:"system",text:`Solicitação de encontro registrada para ${date}, no período da ${period}.`,at:new Date().toISOString()});if(membership.granted.includes(supportCourseId)&&membership.liveCredits>0)membership.liveCredits-=1;saveState();renderMentorDesk();toast("Solicitação enviada para a equipe de mentoria.")}catch(error){toast(error?.message||"Não foi possível solicitar o encontro.")}}
 
-function membershipState() {
-  return { ...membership, granted: [...membership.granted], purchased: [...membership.purchased] };
-}
-
-function safeMentorText(value, limit = 1200) {
-  return String(value || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, limit);
-}
-
-function safeThreads(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).slice(0, 12).map(([key, messages]) => [String(Number(key)), Array.isArray(messages) ? messages.slice(-30).map(message => ({
-    role: message?.role === "mentor" ? "mentor" : message?.role === "system" ? "system" : "student",
-    text: safeMentorText(message?.text),
-    at: String(message?.at || "").slice(0, 30),
-  })).filter(message => message.text) : []]));
-}
-
-function safeRequests(value) {
-  return Array.isArray(value) ? value.slice(-20).map(request => ({
-    id: String(request?.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40),
-    courseId: Number(request?.courseId),
-    date: String(request?.date || "").slice(0, 10),
-    period: ["manha", "tarde", "noite"].includes(request?.period) ? request.period : "tarde",
-    topic: safeMentorText(request?.topic, 280),
-    status: ["requested", "confirmed", "completed", "cancelled"].includes(request?.status) ? request.status : "requested",
-    createdAt: String(request?.createdAt || "").slice(0, 30),
-  })).filter(request => Number.isFinite(request.courseId) && request.id) : [];
-}
-
-function renderSubscriptions() {
-  const current = activePlan();
-  document.body.dataset.v = "plans";
-  $("#hero").style.display = "none";
-  $("#main").innerHTML = `<div class="sub-shell"><div class="sub-hero"><span class="demo-pill">VANT PASS</span><h1>Uma assinatura. Uma biblioteca que cresce com você.</h1><p>Escolha o nível de acesso ideal e avance do método à execução, com apoio do Mentor IA e encontros ao vivo nos planos elegíveis.</p>${current ? `<div class="sub-current"><b>Plano ${esc(current.name)} ativo</b><span>${membership.granted.length} mentorias liberadas · ${membership.liveCredits} crédito(s) ao vivo disponível(is)</span></div>` : ""}</div><div class="sub-grid">${SUBSCRIPTION_PLANS.map(plan => `<article class="sub-card ${plan.featured ? "featured" : ""}">${plan.featured ? '<span class="sub-badge">MAIS ESCOLHIDO</span>' : ""}<h2>${esc(plan.name)}</h2><div class="sub-price"><b>${brl(plan.price)}</b><span>/mês</span></div><p>${esc(plan.description)}</p><ul><li>${plan.courseIds.length} mentorias na biblioteca</li><li>Mentor IA por aula</li><li>${plan.liveCredits ? `${plan.liveCredits} encontro(s) ao vivo por mês` : "Atendimento ao vivo avulso"}</li><li>Certificados e materiais</li></ul><button class="btn ${current?.id === plan.id ? "s" : "p"}" data-subscribe="${plan.id}" ${current?.id === plan.id ? "disabled" : ""}>${current?.id === plan.id ? "Plano atual" : "Assinar " + esc(plan.name)}</button><button class="sub-link" data-plan-courses="${plan.id}">Ver biblioteca incluída</button></article>`).join("")}</div>${current ? `<button class="lk sub-cancel" data-cancel-plan>${dataAdapter.provider === "firebase" ? "Cancelar assinatura" : "Cancelar renovação da demonstração"}</button>` : ""}<section class="sub-security"><b>Pagamento protegido</b><span>O Marketplace não armazena número do cartão, CVV, token ou dados bancários. A cobrança recorrente é criada e mantida pelo provedor; a VANT recebe somente o status necessário para liberar o acesso.</span></section></div>`;
-}
-
-async function activateSubscription(planId) {
-  const plan = planById(planId);
-  if (!plan) return toast("Plano inválido.");
-  if (dataAdapter.provider === "firebase") {
-    document.body.dataset.page = "co";
-    $("#co").innerHTML = `<div class="co-top"><button class="btn s" data-subscription-back>← Voltar</button><div class="brand"><span class="logo" role="img" aria-label="VANT"></span></div><span class="demo-pill">ASSINATURA PROTEGIDA</span></div><div class="co-grid"><section class="box"><h2>Assinar VANT Pass ${esc(plan.name)}</h2><p style="color:var(--steel)">Dados de cartão são tokenizados pelo Mercado Pago e não ficam disponíveis para a VANT.</p><div id="subscriptionBrick_container" aria-live="polite" aria-busy="true"></div><p class="err" id="subscription-error" role="alert"></p></section><aside class="box sum"><h2>${esc(plan.name)}</h2><div class="total"><span>Assinatura mensal</span><b>${brl(plan.price)}</b></div><ul><li>${plan.courseIds.length} mentorias</li><li>${plan.liveCredits} encontro(s) ao vivo por mês</li><li>Cancelamento da renovação a qualquer momento</li></ul></aside></div>`;
-    try {
-      await window.VantPayments.mountSubscription({ adapter: dataAdapter, config: MARKET_CONFIG, amount: plan.price, payer: user, planId: plan.id, onResult: result => finishSubscription(plan, result), onError: error => { const field = $("#subscription-error"); if (field) field.textContent = error?.message || "Não foi possível criar a assinatura."; } });
-    } catch (error) { $("#subscription-error").textContent = error?.message || "Assinaturas indisponíveis."; }
-    return;
-  }
-  try {
-    const result = await dataAdapter.processSubscription({ planId: plan.id });
-    if (result?.status !== "active") throw new Error("A assinatura ainda não foi confirmada.");
-    applyMembership({
-      planId: plan.id,
-      status: "active",
-      renewalAt: result.currentPeriodEnd || new Date(Date.now() + 30 * 86400000).toISOString(),
-      purchased: membership.purchased.length ? membership.purchased : [...own],
-      liveCredits: plan.liveCredits,
-    });
-    saveState();
-    renderSubscriptions();
-    renderPM();
-    toast(`Plano ${plan.name} ativado. Biblioteca liberada.`);
-  } catch (error) {
-    toast(error?.message || "Não foi possível ativar a assinatura.");
-  }
-}
-
-async function finishSubscription(plan, result) {
-  if (result?.status !== "active") throw new Error("A assinatura ainda não foi autorizada.");
-  applyMembership({ planId: plan.id, status: "active", renewalAt: result.currentPeriodEnd, purchased: membership.purchased.length ? membership.purchased : [...own], liveCredits: plan.liveCredits });
-  await window.VantPayments.unmount();
-  saveState();
-  view = "plans";
-  document.body.dataset.page = "home";
-  render();
-  toast(`Plano ${plan.name} ativado. Biblioteca liberada.`);
-}
-
-async function cancelSubscription() {
-  if (!activePlan()) return;
-  try {
-    const result = await dataAdapter.cancelSubscription();
-    if (result?.status !== "cancelled") throw new Error("O cancelamento ainda não foi confirmado.");
-    const purchased = new Set(membership.purchased || []);
-    (membership.granted || []).forEach(id => { if (!purchased.has(Number(id))) own.delete(Number(id)); });
-    membership = { planId: "none", status: "inactive", renewalAt: "", granted: [], purchased: [...purchased], liveCredits: 0 };
-    saveState();
-    renderSubscriptions();
-    renderPM();
-    toast(dataAdapter.provider === "firebase" ? "Assinatura cancelada com o provedor." : "Renovação cancelada neste ambiente de demonstração.");
-  } catch (error) { toast(error?.message || "Não foi possível cancelar a assinatura."); }
-}
-
-function renderAiTutor() {
-  const courses = accessibleCourses();
-  const selected = courses.find(course => course.id === Number(aiCourseId)) || courses[0] || PUB()[0];
-  aiCourseId = selected?.id || 0;
-  const lessonOptions = selected?.L?.map((lesson, index) => `<option value="${index}">${index + 1}. ${esc(lesson[0])}</option>`).join("") || "";
-  const recent = mentorHistory.slice(-24);
-  $("#main").innerHTML = `<div class="mentor-shell tutor-shell"><aside class="tutor-side"><span class="demo-pill">MENTOR IA VANT</span><h1>Tire dúvidas enquanto aprende</h1><p>Escolha a mentoria e a aula. O Mentor IA responde usando apenas o conteúdo disponível no catálogo VANT.</p><label>Mentoria<select id="mentor-course">${courses.map(course => `<option value="${course.id}" ${course.id === aiCourseId ? "selected" : ""}>${esc(course.t)}</option>`).join("")}</select></label><label>Aula<select id="mentor-lesson">${lessonOptions}</select></label><button class="btn s" data-support="${aiCourseId}">Falar com mentor humano</button><small>Não envie CPF, cartão, senha, token ou dados confidenciais.</small></aside><section class="mentor-chat tutor-chat"><div class="tutor-top"><div><b>Mentor IA</b><small>${selected ? esc(selected.t) : "Catálogo VANT"}</small></div><span class="online">Disponível agora</span></div><div class="mentor-log" id="mentor-log">${recent.map(message => `<div class="mentor-msg ${message.role === "me" ? "me" : ""}">${message.role === "bot" ? "<b>Mentor IA</b>" : ""}<p>${esc(message.text)}</p></div>`).join("")}</div><div class="mentor-form tutor-form"><textarea id="mentor-q" rows="2" maxlength="600" placeholder="Pergunte sobre a aula, peça um exemplo ou um plano de aplicação…" aria-label="Sua dúvida"></textarea><button class="btn p" data-act="mentor-send">Enviar</button></div><div class="quick-prompts"><button data-ai-prompt="Explique esta aula de forma simples.">Explicar a aula</button><button data-ai-prompt="Dê um exemplo prático para minha empresa.">Exemplo prático</button><button data-ai-prompt="Crie um checklist para eu aplicar agora.">Criar checklist</button></div></section></div>`;
-}
-
-function sendAiTutor() {
-  const input = $("#mentor-q"), question = safeMentorText(input?.value, 600);
-  if (!question) return toast("Escreva uma dúvida sobre a aula.");
-  const course = fm(aiCourseId) || PUB()[0];
-  const lessonIndex = Math.max(0, Number($("#mentor-lesson")?.value || 0));
-  const answer = intelligence.answer(question, { courseId: course?.id, lessonIndex });
-  mentorHistory.push({ role: "me", text: question, courseId: course?.id }, { role: "bot", text: answer, courseId: course?.id });
-  mentorHistory = mentorHistory.slice(-24);
-  saveState();
-  renderAiTutor();
-  $("#mentor-q")?.focus();
-}
-
-function threadFor(courseId) {
-  const key = String(Number(courseId));
-  mentorThreads[key] ||= [{ role: "system", text: "Canal aberto com a equipe de mentoria VANT. Envie sua dúvida ou solicite um horário.", at: new Date().toISOString() }];
-  return mentorThreads[key];
-}
-
-function renderMentorDesk() {
-  document.body.dataset.v = "support";
-  $("#hero").style.display = "none";
-  const courses = accessibleCourses();
-  const selected = courses.find(course => course.id === Number(supportCourseId)) || courses[0];
-  if (selected) supportCourseId = selected.id;
-  if (!selected) {
-    $("#main").innerHTML = `<div class="support-empty"><span class="demo-pill">MENTORIA AO VIVO</span><h1>Seu canal com os mentores</h1><p>Compre uma mentoria ou assine um plano para abrir o chat e solicitar um encontro ao vivo.</p><button class="btn p" data-v="plans">Ver planos de assinatura</button></div>`;
-    return;
-  }
-  const messages = threadFor(selected.id);
-  const requests = mentorRequests.filter(request => request.courseId === selected.id).slice().reverse();
-  $("#main").innerHTML = `<div class="support-shell"><aside class="support-list"><span class="demo-pill">MENTORES VANT</span><h1>Atendimento</h1><p>Selecione a mentoria para conversar e organizar seu encontro.</p>${courses.map(course => `<button data-support-course="${course.id}" aria-current="${course.id === selected.id}"><span class="avatar">${esc((P[course.id]?.n || "M")[0])}</span><span><b>${esc(course.t)}</b><small>${esc(P[course.id]?.n || "Mentor VANT")}</small></span></button>`).join("")}</aside><section class="support-chat"><div class="support-top"><div><b>${esc(P[selected.id]?.n || "Mentor VANT")}</b><small>${esc(selected.t)} · respostas em horário comercial</small></div><button class="btn s" data-open-schedule>Solicitar ao vivo</button></div><div class="support-log">${messages.map(message => `<div class="support-msg ${message.role === "student" ? "me" : message.role}"><b>${message.role === "student" ? "Você" : message.role === "mentor" ? esc(P[selected.id]?.n || "Mentor") : "VANT"}</b><p>${esc(message.text)}</p><small>${message.at ? new Date(message.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</small></div>`).join("")}</div><div class="support-compose"><textarea id="support-message" rows="2" maxlength="1200" placeholder="Escreva sua dúvida ou explique o que precisa alinhar…"></textarea><button class="btn p" data-support-send>Enviar</button></div></section><aside class="schedule-card" id="schedule-card"><h2>Encontro ao vivo</h2><p>${membership.liveCredits ? `Você possui ${membership.liveCredits} crédito(s) no plano atual.` : "O valor e a disponibilidade serão confirmados pela equipe."}</p><label>Data preferida<input id="schedule-date" type="date" min="${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}"></label><label>Período<select id="schedule-period"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select></label><label>Assunto<textarea id="schedule-topic" rows="3" maxlength="280" placeholder="O que você quer resolver no encontro?"></textarea></label><button class="btn p" data-schedule-request>Solicitar horário</button><div class="request-list">${requests.map(request => `<div><b>${esc(request.date)} · ${esc(request.period)}</b><small>${request.status === "requested" ? "Aguardando confirmação" : esc(request.status)}</small></div>`).join("")}</div></aside></div>`;
-}
-
-async function sendSupportMessage() {
-  const text = safeMentorText($("#support-message")?.value);
-  if (!text) return toast("Escreva uma mensagem para o mentor.");
-  if (intelligence.containsSensitiveData(text)) return toast("Remova dados confidenciais antes de enviar.");
-  try {
-    const message = await dataAdapter.createMentorMessage({ courseId: supportCourseId, text });
-    const thread = threadFor(supportCourseId);
-    thread.push({ role: "student", text: message.text || text, at: message.createdAt || new Date().toISOString() });
-    thread.push({ role: "system", text: "Mensagem recebida. A equipe de mentoria responderá por este canal.", at: new Date().toISOString() });
-    mentorThreads[String(supportCourseId)] = thread.slice(-30);
-    saveState();
-    renderMentorDesk();
-  } catch (error) { toast(error?.message || "Não foi possível enviar a mensagem."); }
-}
-
-async function requestLiveMentor() {
-  const date = String($("#schedule-date")?.value || ""), period = $("#schedule-period")?.value, topic = safeMentorText($("#schedule-topic")?.value, 280);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= new Date().toISOString().slice(0, 10)) return toast("Escolha uma data futura.");
-  if (!topic) return toast("Explique o assunto do encontro.");
-  try {
-    const request = await dataAdapter.createMentorRequest({ courseId: supportCourseId, date, period, topic });
-    mentorRequests.push(request);
-    mentorRequests = mentorRequests.slice(-20);
-    threadFor(supportCourseId).push({ role: "system", text: `Solicitação de encontro registrada para ${date}, no período da ${period}.`, at: new Date().toISOString() });
-    if (membership.liveCredits > 0) membership.liveCredits -= 1;
-    saveState();
-    renderMentorDesk();
-    toast("Solicitação enviada para a equipe de mentoria.");
-  } catch (error) { toast(error?.message || "Não foi possível solicitar o encontro."); }
-}
-
-document.addEventListener("click", event => {
-  const target = event.target.closest("[data-subscribe],[data-cancel-plan],[data-plan-courses],[data-support],[data-support-course],[data-support-send],[data-open-schedule],[data-schedule-request],[data-ai-prompt],[data-subscription-back]");
-  if (!target) return;
-  if (target.dataset.subscribe) void activateSubscription(target.dataset.subscribe);
-  else if (target.hasAttribute("data-subscription-back")) { void window.VantPayments.unmount(); document.body.dataset.page = "home"; view = "plans"; render(); }
-  else if (target.hasAttribute("data-cancel-plan")) void cancelSubscription();
-  else if (target.dataset.planCourses) {
-    const plan = planById(target.dataset.planCourses);
-    toast(plan.courseIds.map(id => fm(id)?.t).filter(Boolean).join(" · "));
-  } else if (target.dataset.support) {
-    supportCourseId = Number(target.dataset.support);
-    view = "support";
-    document.querySelectorAll("nav button").forEach(button => button.setAttribute("aria-current", button.dataset.v === "support"));
-    render();
-    $("#ov")?.classList.remove("on");
-    scrollTo(0, 0);
-  } else if (target.dataset.supportCourse) {
-    supportCourseId = Number(target.dataset.supportCourse);
-    renderMentorDesk();
-  } else if (target.hasAttribute("data-support-send")) void sendSupportMessage();
-  else if (target.hasAttribute("data-open-schedule")) $("#schedule-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  else if (target.hasAttribute("data-schedule-request")) void requestLiveMentor();
-  else if (target.dataset.aiPrompt) { const input = $("#mentor-q"); if (input) { input.value = target.dataset.aiPrompt; input.focus(); } }
-});
-
-document.addEventListener("change", event => {
-  if (event.target.id === "mentor-course") { aiCourseId = Number(event.target.value); renderAiTutor(); }
-});
+document.addEventListener("click",event=>{const target=event.target.closest("[data-subscribe],[data-cancel-plan],[data-plan-courses],[data-support],[data-support-course],[data-support-send],[data-open-schedule],[data-schedule-request],[data-ai-prompt],[data-ai-new],[data-ai-chat],[data-ai-delete],[data-subscription-back]");if(!target)return;if(target.dataset.subscribe)void activateSubscription(target.dataset.subscribe);else if(target.hasAttribute("data-subscription-back")){void window.VantPayments.unmount();document.body.dataset.page="home";view="plans";render()}else if(target.hasAttribute("data-cancel-plan"))void cancelSubscription();else if(target.dataset.planCourses){planPreviewId=target.dataset.planCourses;renderSubscriptions();document.querySelector(".plan-library")?.scrollIntoView({behavior:"smooth",block:"start"})}else if(target.hasAttribute("data-ai-new")){newAiChat();saveState();renderAiTutor()}else if(target.dataset.aiDelete){aiChats=aiChats.filter(chat=>chat.id!==target.dataset.aiDelete);if(activeAiChatId===target.dataset.aiDelete)activeAiChatId=aiChats[aiChats.length-1]?.id||"";saveState();renderAiTutor()}else if(target.dataset.aiChat){activeAiChatId=target.dataset.aiChat;renderAiTutor()}else if(target.dataset.support){supportCourseId=Number(target.dataset.support);view="support";document.querySelectorAll("nav button").forEach(button=>button.setAttribute("aria-current",button.dataset.v==="support"));render();$("#ov")?.classList.remove("on");scrollTo(0,0)}else if(target.dataset.supportCourse){supportCourseId=Number(target.dataset.supportCourse);renderMentorDesk()}else if(target.hasAttribute("data-support-send"))void sendSupportMessage();else if(target.hasAttribute("data-open-schedule"))$("#schedule-card")?.scrollIntoView({behavior:"smooth",block:"start"});else if(target.hasAttribute("data-schedule-request"))void requestLiveMentor();else if(target.dataset.aiPrompt){const input=$("#mentor-q");if(input){input.value=target.dataset.aiPrompt;input.focus()}}});
+document.addEventListener("change",event=>{if(event.target.id==="mentor-course"){const chat=currentAiChat();chat.courseId=Number(event.target.value);chat.lessonIndex=0;aiCourseId=chat.courseId;chat.updatedAt=new Date().toISOString();saveState();renderAiTutor()}if(event.target.id==="mentor-lesson"){const chat=currentAiChat();chat.lessonIndex=Number(event.target.value);chat.updatedAt=new Date().toISOString();saveState()}});

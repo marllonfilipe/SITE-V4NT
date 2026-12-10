@@ -152,6 +152,8 @@
           orders: orders.docs.map((item) => ({ no: item.id, ...item.data() })),
           prefs: [],
           mentorHistory: [],
+          aiChats: [],
+          activeAiChatId: "",
           membership: subscriptionData ? {
             ...subscriptionData,
             status: subscriptionData.status === "active" && Number.isFinite(subscriptionExpiry) && subscriptionExpiry > Date.now() ? "active" : "inactive",
@@ -171,6 +173,8 @@
           const data = preferences.data();
           state.prefs = Array.isArray(data.prefs) ? data.prefs : [];
           state.mentorHistory = Array.isArray(data.mentorHistory) ? data.mentorHistory : [];
+          state.aiChats = Array.isArray(data.aiChats) ? data.aiChats : [];
+          state.activeAiChatId = cleanText(data.activeAiChatId, 40);
         }
         return state;
       },
@@ -191,6 +195,8 @@
         batch.set(firestoreSdk.doc(userRef, "preferences", "marketplace"), {
           prefs: Array.isArray(value?.prefs) ? value.prefs.slice(0, 10) : [],
           mentorHistory: Array.isArray(value?.mentorHistory) ? value.mentorHistory.slice(-24) : [],
+          aiChats: Array.isArray(value?.aiChats) ? value.aiChats.slice(-12) : [],
+          activeAiChatId: cleanText(value?.activeAiChatId, 40),
           updatedAt: firestoreSdk.serverTimestamp(),
         }, { merge: true });
         const owned = new Set((value?.own || []).map(String));
@@ -210,14 +216,34 @@
         const snapshot = await firestoreSdk.getDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"));
         return snapshot.exists() ? snapshot.data() : null;
       },
+      async loadSubscriptionPlans() {
+        const { db, firestoreSdk } = await services();
+        const snapshot = await firestoreSdk.getDocs(firestoreSdk.collection(db, "subscriptionPlans"));
+        return snapshot.docs.map(item => ({ id: item.id, ...item.data() })).filter(plan => plan.active === true);
+      },
       async saveSharedState(value) {
         if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
         const { db, firestoreSdk } = await services();
-        await firestoreSdk.setDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"), {
+        const batch = firestoreSdk.writeBatch(db);
+        batch.set(firestoreSdk.doc(db, "marketplaceAdmin", "shared"), {
           ...value,
           updatedAt: firestoreSdk.serverTimestamp(),
           updatedBy: cachedIdentity.id,
         }, { merge: true });
+        for (const plan of Array.isArray(value?.subscriptionPlans) ? value.subscriptionPlans : []) {
+          if (!["start", "pro", "business"].includes(plan.id)) continue;
+          batch.set(firestoreSdk.doc(db, "subscriptionPlans", plan.id), {
+            name: cleanText(plan.name, 60),
+            price: Math.max(1, Math.min(100000, Number(plan.price) || 1)),
+            courseIds: Array.isArray(plan.courseIds) ? [...new Set(plan.courseIds.map(String))].slice(0, 30) : [],
+            liveCredits: Math.max(0, Math.min(20, Math.round(Number(plan.liveCredits) || 0))),
+            description: cleanText(plan.description, 180),
+            active: true,
+            updatedAt: firestoreSdk.serverTimestamp(),
+            updatedBy: cachedIdentity.id,
+          }, { merge: true });
+        }
+        await batch.commit();
       },
       async processPayment(input) {
         const { functions, functionsSdk } = await services();

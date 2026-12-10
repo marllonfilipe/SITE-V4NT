@@ -27,7 +27,8 @@ test("payment backend does not store card token or payer document", () => {
 test("subscription backend keeps card data transient and grants only server plans", () => {
   assert.match(source, /processMarketplaceSubscription/);
   assert.match(source, /https:\/\/api\.mercadopago\.com\/preapproval/);
-  assert.match(source, /SUBSCRIPTION_PLANS\[planId\]/);
+  assert.match(source, /getSubscriptionPlan\(planId\)/);
+  assert.match(source, /subscriptionPlans\/\$\{planId\}/);
   assert.match(source, /enforceAppCheck: true/);
   const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\n {2}\};\n {2}const batch/)?.[1] || "";
   assert.match(subscriptionRecord, /providerSubscriptionId/);

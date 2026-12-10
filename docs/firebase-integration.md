@@ -1,13 +1,13 @@
 # V4NT Marketplace — integração Firebase
 
-O Marketplace possui dois modos explícitos. `local` mantém a demonstração isolada no navegador. `firebase` ativa autenticação, dados remotos, App Check e o checkout real. Quando `firebase` é solicitado e o adaptador não está disponível, a aplicação falha de forma fechada; ela não volta silenciosamente ao modo local.
+O Marketplace possui dois modos explícitos. `local` mantém uma avaliação isolada no navegador. `firebase` ativa autenticação, dados remotos, App Check e o checkout real. Quando `firebase` é solicitado e o adaptador não está disponível, a aplicação falha de forma fechada; ela não volta silenciosamente ao modo local.
 
 ## Componentes entregues
 
 - `public/marketplace-firebase-adapter.js`: Firebase Auth (e-mail/senha e Google popup), Firestore, Functions e App Check.
 - `firestore.rules` e `storage.rules`: negação por padrão, isolamento por `uid`, matrícula protegida e administração por custom claim `admin`.
 - `functions/index.js`: preço recalculado no servidor, pagamento e assinatura Mercado Pago, cancelamento nativo, webhook assinado, matrícula idempotente e fila de comunicação.
-- `firebase/seed/marketplace.json` e `functions/seed.mjs`: catálogo, cupom e order bump iniciais.
+- `firebase/seed/marketplace.json` e `functions/seed.mjs`: catálogo, planos de assinatura, cupom e order bump iniciais.
 - `firebase.json`: Functions Node 22, regras, índices, emuladores, Hosting e cabeçalhos defensivos.
 
 ## Modelo de autorização
@@ -17,6 +17,7 @@ O navegador pode alterar somente perfil, preferências, progresso, mensagens pr�
 Coleções principais:
 
 - `catalog/{courseId}`: projeção publicada e preço autoritativo.
+- `subscriptionPlans/{planId}`: preço, biblioteca e créditos do plano, com leitura pública somente para planos ativos e escrita exclusiva de administrador.
 - `coupons/{code}` e `products/order-bump`: controles de preço somente do servidor/admin.
 - `users/{uid}`: perfil; subcoleções `preferences`, `progress`, `orders`, `enrollments`, `subscriptions`, `mentorMessages` e `mentorRequests`.
 - `orders/{orderId}`: pedido autoritativo, sem cartão, CVV, token ou documento do pagador.

@@ -54,7 +54,7 @@ test("prepares a native provider checkout without trusting or storing browser to
   const adapter = await readFile(dataAdapterPath, "utf8");
 
   assert.match(html, /paymentBrick_container/);
-  assert.match(html, /Pagamento protegido pelo Mercado Pago/);
+  assert.match(html, /PAGAMENTO PROTEGIDO/);
   assert.match(payment, /bricks\.create\("payment"/);
   assert.match(payment, /bankTransfer:\s*"all"/);
   assert.match(payment, /creditCard:\s*"all"/);
@@ -152,7 +152,7 @@ test("keeps infrastructure guidance out of customer-facing copy", async () => {
     assert.ok(!html.includes(technicalCopy), `technical copy leaked into the interface: ${technicalCopy}`);
   }
   assert.match(html, /Entre ou crie sua conta para continuar/);
-  assert.match(html, /Pagamento protegido pelo Mercado Pago/);
+  assert.match(html, /PAGAMENTO PROTEGIDO/);
 });
 
 test("local adapter keeps account records isolated and enforces admin role", async () => {
@@ -204,7 +204,7 @@ test("local adapter keeps account records isolated and enforces admin role", asy
   assert.equal(admin.role, "admin");
 });
 
-test("repository demo account signs in without storing its plain-text password", async () => {
+test("repository local account signs in without storing its plain-text password", async () => {
   const adapterSource = await readFile(dataAdapterPath, "utf8");
   const runtimeSource = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
   const makeStorage = () => {
@@ -229,15 +229,15 @@ test("repository demo account signs in without storing its plain-text password",
   vm.runInNewContext(runtimeSource, context, { filename: "marketplace-runtime-config.js" });
   vm.runInNewContext(adapterSource, context, { filename: "marketplace-data.js" });
   const adapter = context.VantMarketplaceData.createAdapter(context.__VANT_MARKETPLACE_CONFIG__);
-  const demoPassword = [1, 2, 3, 4, 5, 6].join("");
+  const localPassword = [1, 2, 3, 4, 5, 6].join("");
   const identity = await adapter.signIn({
     email: "marllonfilipe@t3ck.com.br",
-    password: demoPassword,
+    password: localPassword,
   });
   assert.equal(identity.name, "Marllon Filipe");
   assert.equal(identity.role, "aluno");
   assert.ok(!runtimeSource.includes('password:'));
-  assert.ok(!runtimeSource.includes(demoPassword));
+  assert.ok(!runtimeSource.includes(localPassword));
   assert.ok(!adapterSource.includes('password: "'));
 });
 
@@ -245,7 +245,8 @@ test("covers the four Marketplace missions without claiming external homologatio
   const html = await appSource();
 
   for (const contract of [
-    "CHECKOUT DEMO",
+    "PAGAMENTO PROTEGIDO",
+    "PEDIDO CONFIRMADO",
     "validCPF",
     "validCard",
     "Minha biblioteca",
@@ -253,32 +254,39 @@ test("covers the four Marketplace missions without claiming external homologatio
     "Automações",
     "AUTOMAÇÕES",
     "Mentor IA",
-    "MENTOR IA VANT",
+    "Inteligência VANT",
     "saveState",
   ]) {
     assert.ok(html.includes(contract), `missing Marketplace contract: ${contract}`);
   }
 
-  assert.match(html, /nenhum e-mail ou cobrança foi realizado/i);
+  assert.doesNotMatch(html, /CHECKOUT DEMO|AMBIENTE DEMO|demonstração/i);
   assert.doesNotMatch(html, /A aprovação é imediata|Enviamos o recibo|Enviamos um link de recuperação/i);
 });
 
 test("adds subscription libraries and protected mentor conversations", async () => {
   const html = await appSource();
   const adapter = await readFile(dataAdapterPath, "utf8");
+  const seed = JSON.parse(await readFile(new URL("../firebase/seed/marketplace.json", import.meta.url), "utf8"));
   for (const contract of [
     "Assinaturas",
     "Mentor ao vivo",
     "VANT PASS",
-    "Uma assinatura. Uma biblioteca",
-    "Falar com mentor humano",
+    "Conhecimento para transformar sua operação",
+    "Cursos incluídos neste plano",
+    "Nova conversa",
+    "Mentor humano",
     "Solicitar horário",
+    "Seu chat com o mentor começa aqui",
+    "planCourse",
     "createMentorMessage",
     "createMentorRequest",
   ]) assert.ok(html.includes(contract) || adapter.includes(contract), `missing subscription/mentor contract: ${contract}`);
   assert.match(adapter, /processSubscription/);
   assert.match(adapter, /cancelSubscription/);
+  assert.match(adapter, /loadSubscriptionPlans/);
   assert.match(adapter, /messages: \[\], requests: \[\]/);
+  assert.deepEqual(seed.subscriptionPlans.map((plan) => plan.id), ["start", "pro", "business"]);
   const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
   assert.match(firestore, /expiresAt > request\.time/);

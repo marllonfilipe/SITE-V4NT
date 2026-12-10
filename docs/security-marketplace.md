@@ -6,7 +6,7 @@ O checkout usa o Payment Brick incorporado à página. O provedor tokeniza cart�
 
 Pix e boleto também nascem dentro do Brick. QR Code, código copia-e-cola e resultado aparecem na própria página. Um boleto pode exigir a abertura do documento HTTPS hospedado pelo Mercado Pago, mas a compra não usa Checkout Pro nem redireciona o usuário para concluir o fluxo.
 
-As assinaturas usam o mesmo princípio: o plano, preço, biblioteca e créditos são definidos no servidor; o token do cartão existe apenas durante a chamada ao Mercado Pago e é removido da memória do formulário logo depois. O Firestore recebe somente identificadores do provedor, plano, estado, cursos liberados, créditos e datas operacionais. O aluno não pode criar ou alterar sua própria assinatura.
+As assinaturas usam o mesmo princípio: o plano, preço, biblioteca e créditos são definidos no servidor; o token do cartão existe apenas durante a chamada ao Mercado Pago e é removido da memória do formulário logo depois. O Firestore recebe somente identificadores do provedor, plano, estado, cursos liberados, créditos e datas operacionais. O aluno não pode criar ou alterar sua própria assinatura. A composição de cada biblioteca só pode ser administrada por conta com `admin` assinado, e a Cloud Function valida novamente a configuração antes de cobrar.
 
 ## Controles aplicados
 
@@ -22,6 +22,8 @@ As assinaturas usam o mesmo princípio: o plano, preço, biblioteca e créditos 
 - expiração obrigatória no Firestore e Storage, independente da interface do aluno;
 - renovação, pausa e cancelamento reconciliados por webhooks assinados; cancelamento nativo confirmado pelo provedor;
 - conversas de mentoria com autor forçado pelo servidor/regras: o aluno nunca pode se declarar mentor;
+- Mentor ao vivo liberado por matrícula individual ou assinatura válida e bloqueado por padrão para contas sem acesso;
+- histórico do Mentor IA limitado em quantidade e tamanho por conta, com filtro de dados pessoais e financeiros antes da resposta;
 - solicitações de encontro com estado inicial obrigatório `requested`; somente administrador pode confirmar, concluir ou cancelar;
 - Firestore/Storage com negação por padrão, biblioteca liberada por compra ou assinatura ativa e limites de campos/tamanho;
 - CSP, HSTS, proteção de enquadramento, isolamento de origem, política de permissões, `nosniff` e bloqueio de cache para os módulos do Marketplace;

@@ -189,6 +189,24 @@ const SUBSCRIPTION_PLANS = {
   business: { name: "VANT Pass Business", amount: 199, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 2 },
 };
 
+async function getSubscriptionPlan(planId) {
+  const fallback = SUBSCRIPTION_PLANS[planId];
+  if (!fallback) return null;
+  const snapshot = await db.doc(`subscriptionPlans/${planId}`).get();
+  if (!snapshot.exists) return fallback;
+  const value = snapshot.data();
+  if (value.active !== true) return null;
+  const courseIds = Array.isArray(value.courseIds) ? [...new Set(value.courseIds.map(String).filter(validId))].slice(0, 30) : [];
+  const amount = Number(value.price), liveCredits = Number(value.liveCredits);
+  if (!courseIds.length || !Number.isFinite(amount) || amount <= 0 || amount > 100000) throw new HttpsError("failed-precondition", "Configuração do plano inválida.");
+  return {
+    name: cleanText(value.name || fallback.name, 60),
+    amount: Math.round(amount * 100) / 100,
+    courseIds,
+    liveCredits: Number.isFinite(liveCredits) ? Math.max(0, Math.min(20, Math.round(liveCredits))) : fallback.liveCredits,
+  };
+}
+
 function subscriptionPeriod(value) {
   const parsed = new Date(value || Date.now() + 30 * 86400000);
   const safeDate = Number.isFinite(parsed.getTime()) && parsed.getTime() > Date.now() ? parsed : new Date(Date.now() + 30 * 86400000);
@@ -196,7 +214,7 @@ function subscriptionPeriod(value) {
 }
 
 export const processMarketplaceSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
-  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 20), plan = SUBSCRIPTION_PLANS[planId];
+  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 20), plan = await getSubscriptionPlan(planId);
   if (!plan) throw new HttpsError("invalid-argument", "Plano de assinatura inválido.");
   const cardToken = cleanText(data.cardToken, 600), paymentMethodId = cleanText(data.paymentMethodId, 40);
   if (!cardToken || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new HttpsError("invalid-argument", "Dados tokenizados do cartão incompletos.");
@@ -286,7 +304,7 @@ async function fetchMercadoResource(path) {
 
 async function syncProviderSubscription(provider, invoice = null) {
   if (!validId(provider?.id)) throw new Error("Invalid subscription");
-  const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), plan = SUBSCRIPTION_PLANS[index?.planId];
+  const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), plan = await getSubscriptionPlan(index?.planId);
   if (!indexSnapshot.exists || !validUid(index?.uid) || !validId(index?.subscriptionId) || !plan) throw new Error("Unknown subscription");
   if (String(provider.external_reference || "") !== index.subscriptionId) throw new Error("Subscription reference mismatch");
   if (invoice) {

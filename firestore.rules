@@ -50,11 +50,14 @@ service cloud.firestore {
       match /preferences/{documentId} {
         allow read: if owner(uid) || admin();
         allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['prefs', 'mentorHistory', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['prefs', 'mentorHistory', 'aiChats', 'activeAiChatId', 'updatedAt'])
           && request.resource.data.prefs is list
           && request.resource.data.prefs.size() <= 10
           && request.resource.data.mentorHistory is list
-          && request.resource.data.mentorHistory.size() <= 12;
+          && request.resource.data.mentorHistory.size() <= 24
+          && request.resource.data.aiChats is list
+          && request.resource.data.aiChats.size() <= 12
+          && validText(request.resource.data.activeAiChatId, 40);
         allow delete: if owner(uid);
       }
 

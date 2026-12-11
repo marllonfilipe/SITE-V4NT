@@ -36,7 +36,7 @@
     };
   }
 
-  async function mount({ adapter, config, amount, payer, courseId, coupon, includeBump, onResult, onError }) {
+  async function mount({ adapter, config, amount, payer, courseId, expertId = "", productType = "course", coupon, includeBump, onResult, onError }) {
     await unmount();
     const target = document.getElementById("paymentBrick_container");
     if (!target) return;
@@ -67,7 +67,7 @@
         onReady: () => target.removeAttribute("aria-busy"),
         onSubmit: async ({ formData }) => {
           try {
-            const result = await adapter.processPayment({ courseId, coupon, includeBump, formData });
+            const result = await adapter.processPayment({ courseId, expertId, productType, coupon, includeBump, formData });
             await onResult(sanitizeResult(result));
           } catch (error) {
             onError(error);

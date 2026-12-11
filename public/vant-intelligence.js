@@ -71,5 +71,24 @@
     return { answer, containsSensitiveData, rank, recommend, revenueScore };
   }
 
-  window.VantIntelligence = { createEngine, normalize, safeQuestion };
+  function createExpertEngine(version = {}) {
+    const entries = (Array.isArray(version.approvedKnowledge) ? version.approvedKnowledge : []).filter((item) => item?.approved === true && item.title && item.text);
+    function answer(rawQuestion, context = {}) {
+      const question = safeQuestion(rawQuestion);
+      if (!question) return { text: "Descreva sua dúvida para eu buscar na base aprovada deste Mini Expert.", sources: [] };
+      if (containsSensitiveData(question)) return { text: "Por segurança, remova CPF, cartão, senha, token ou qualquer outro dado confidencial antes de continuar.", sources: [] };
+      const terms = new Set(tokens(question));
+      const ranked = entries.map((entry) => ({ ...entry, score: tokens(`${entry.title} ${entry.text}`).reduce((sum, token) => sum + (terms.has(token) ? 1 : 0), 0) })).sort((a, b) => b.score - a.score);
+      const selected = ranked.filter((entry) => entry.score > 0).slice(0, 3), source = selected[0] || ranked[0];
+      if (!source) return { text: `Ainda não há conhecimento aprovado suficiente para responder com segurança. Consulte ${context.courseTitle || "a mentoria vinculada"}.`, sources: [] };
+      const limit = version.behavior?.depth === "profundo" ? 1600 : version.behavior?.depth === "conciso" ? 500 : 900;
+      return {
+        text: `${String(source.text).slice(0, limit)}\n\nPróximo passo: aplique isso a um caso real de ${context.courseTitle || "sua mentoria"} e registre o resultado.`,
+        sources: selected.map((entry) => ({ id: entry.id, title: entry.title, source: entry.source })).slice(0, 3),
+      };
+    }
+    return { answer, containsSensitiveData };
+  }
+
+  window.VantIntelligence = { createEngine, createExpertEngine, normalize, safeQuestion };
 }());

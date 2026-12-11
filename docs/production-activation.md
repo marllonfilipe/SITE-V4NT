@@ -32,4 +32,13 @@ Comunicação:
 5. Ative enforcement do App Check e execute teste de regressão completo.
 6. Só então injete credenciais de produção, carregue catálogo revisado e publique por fast-forward.
 
+## Ativação dos Mini Experts
+
+1. Publique `firestore.rules`, `storage.rules` e as Cloud Functions no mesmo projeto e ambiente.
+2. Execute o seed somente no projeto revisado; confira os vínculos `courseId`, preços e estados publicados antes de expor o catálogo.
+3. Defina a custom claim administrativa fora do navegador e renove o token da conta operadora.
+4. Teste separadamente compra individual e pacote, incluindo pagamento pendente, recusado, aprovado, reenvio do webhook e divergência de valor.
+5. Confirme que aluno sem direito não lê chat, progresso, materiais, treinamento, rascunho ou versões; confirme que o administrador consegue publicar e restaurar uma versão.
+6. Faça revisão humana do conhecimento consolidado antes de cada publicação. O sistema não extrai nem aprova automaticamente o conteúdo dos arquivos enviados.
+
 Sem esses valores e uma conta externa autorizada, o repositório está preparado, mas não pode realizar cobrança real ou homologação verdadeira.

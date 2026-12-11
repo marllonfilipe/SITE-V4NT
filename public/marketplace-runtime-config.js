@@ -2,11 +2,12 @@
   "use strict";
 
   const injected = window.__VANT_MARKETPLACE_CONFIG__ || {};
+  const localHost = typeof location === "undefined" || ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
   const defaults = {
-    provider: "local",
+    provider: localHost ? "local" : "firebase",
     namespace: "vant.marketplace.v3",
     localAdminEmails: [],
-    demoAccounts: [{
+    localAccounts: [{
       email: "marllonfilipe@t3ck.com.br",
       name: "Marllon Filipe",
       role: "aluno",

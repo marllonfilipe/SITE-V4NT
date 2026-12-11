@@ -5,7 +5,10 @@ service firebase.storage {
     function admin() { return signedIn() && request.auth.token.admin == true; }
     function enrolled(courseId) {
       return signedIn() && (
-        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId))
+        (
+          firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId))
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/enrollments/$(courseId)).data.active == true
+        )
         || (
           firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current)
           && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/subscriptions/current).data.status == 'active'
@@ -18,6 +21,18 @@ service firebase.storage {
     function safeCourseUpload() {
       return request.resource.size < 500 * 1024 * 1024
         && request.resource.contentType.matches('video/.*|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    }
+    function expertAccess(expertId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/expertEntitlements/$(expertId))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/expertEntitlements/$(expertId)).data.active == true
+        && firestore.exists(/databases/(default)/documents/miniExperts/$(expertId))
+        && enrolled(firestore.get(/databases/(default)/documents/miniExperts/$(expertId)).data.courseId);
+    }
+    function safeExpertMaterial() {
+      return request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document|text/plain|text/csv|application/vnd.openxmlformats-officedocument.spreadsheetml.sheet|image/png|image/jpeg|image/webp');
     }
 
     match /courses/{courseId}/public/{path=**} {
@@ -33,6 +48,18 @@ service firebase.storage {
     match /users/{uid}/certificates/{fileName} {
       allow read: if (signedIn() && request.auth.uid == uid) || admin();
       allow write: if admin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
+    }
+
+    match /mini-experts/{expertId}/materials/{fileName} {
+      allow read: if admin() || expertAccess(expertId);
+      allow create, update: if admin() && safeExpertMaterial();
+      allow delete: if admin();
+    }
+
+    match /users/{uid}/mini-expert-submissions/{expertId}/{fileName} {
+      allow read: if admin() || (signedIn() && request.auth.uid == uid && expertAccess(expertId));
+      allow create, update: if signedIn() && request.auth.uid == uid && expertAccess(expertId) && safeExpertMaterial();
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     match /{path=**} {

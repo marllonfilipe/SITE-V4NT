@@ -1,6 +1,6 @@
 # V4NT Marketplace — relatório de implementação
 
-Validado em 10 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
+Validado em 11 de dezembro de 2026 na branch `master` do repositório exclusivo `marllonfilipe/SITE-V4NT`.
 
 O modo `local` permanece como avaliação isolada e sem cobrança. O modo `firebase` ativa a fundação de produção e falha de forma fechada se o adaptador seguro não estiver disponível. Nenhuma homologação externa é simulada.
 
@@ -58,10 +58,23 @@ O modo `local` permanece como avaliação isolada e sem cobrança. O modo `fireb
 - navegador recebe somente o resultado sanitizado; cartão, CVV, token, documento e método de pagamento não são persistidos no Marketplace;
 - layout, navegação, cores, tipografia, cartões e comportamento responsivo seguem o design existente.
 
+## Evolução — Mini Experts
+
+- catálogo de especialistas vinculados a mentorias reais, com compra individual ou pacote de mentoria e especialista;
+- preço, tipo de produto e curso vinculado recalculados no backend; acesso só é criado depois da confirmação `approved` do Mercado Pago;
+- ambiente do aluno com chat, meta, diagnóstico, plano de ação, métricas e progresso isolados por `uid` e especialista;
+- inteligência determinística sem provedor externo, limitada à versão publicada e à base de conhecimento aprovada pela VANT;
+- bloqueio de CPF, cartão, credenciais, token e chave de API antes de processar a conversa;
+- estúdio administrativo com rascunho, treinamento, consolidação e aprovação manual de conhecimento, comportamento, laboratório, materiais, publicação, restauração e histórico de versões;
+- rascunhos, treinamento, materiais privados e versões ficam inacessíveis ao aluno pelas regras, independentemente da interface;
+- upload administrativo limitado por tipo e tamanho; download do material exige direito ao especialista e acesso ao curso relacionado;
+- seed com Pipeline Strategist, Outbound Copilot e CRM Architect, cada um ligado a uma mentoria do catálogo;
+- layout refinado com a mesma linguagem visual do Marketplace, hierarquia uniforme e validação sem estouro horizontal entre 320 e 1920 px.
+
 ## Evidências de validação
 
-- `npm test`: 16/16 testes após build completo, incluindo 12 contratos específicos do Marketplace;
-- `functions/npm test`: 5/5 testes de preço autoritativo, App Check, rate limit, idempotência, webhook, ciclo de assinatura seguro e não persistência de dados de cartão;
+- `npm test`: 18/18 testes após build completo, incluindo contratos de Mini Experts, inteligência aprovada, rotas, segurança e integração do Marketplace;
+- `functions/npm test`: 7/7 testes de preço autoritativo, App Check, rate limit, idempotência, webhook, ciclo de assinatura, Mini Experts e não persistência de dados de cartão;
 - `npm run build:static`: exportação estática concluída e rotas públicas pré-renderizadas;
 - `npm run lint`: zero erros; 15 avisos preexistentes de imagens permanecem fora do escopo Marketplace;
 - `npm audit --omit=dev`: zero vulnerabilidades em dependências de produção do site;
@@ -70,12 +83,13 @@ O modo `local` permanece como avaliação isolada e sem cobrança. O modo `fireb
 - navegador: cadastro local, catálogo, múltiplos chats do Mentor IA, bloqueio de CPF e checkout premium foram exercitados;
 - navegador: assinatura Pro liberou seis mentorias; chat humano, agendamento, consumo de crédito e persistência após recarga foram exercitados sem duplicar dados;
 - navegador: o modo seguro mostrou checkout incorporado, resumo, preço server-side e aviso de Public Key ausente sem simular provedor.
+- navegador: catálogo, detalhe e checkout de Mini Expert foram exercitados em 320, 360, 480, 760, 1024, 1366 e 1920 px, sem estouro horizontal; console recarregado sem novas falhas.
 
 O audit completo do repositório ainda aponta avisos na ferramenta compartilhada de desenvolvimento Vinext/RSC. Ela não é publicada no export estático e a auditoria de produção está limpa. A atualização dessa ferramenta foi mantida fora deste trabalho para não alterar a VANT Platform nem a tarefa anterior.
 
 ## Pendências externas honestas
 
-Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação de compra e assinatura com contas de teste. Também é necessário definir a operação da equipe que responderá conversas, confirmará horários e tratará renovação, cancelamento e inadimplência. O roteiro completo está em `docs/production-activation.md`.
+Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação de compra e assinatura com contas de teste. O seed de Mini Experts, as regras e as funções também precisam ser publicados no projeto Firebase correto. Materiais enviados são protegidos e catalogados, mas sua extração automática para a base aprovada ainda não existe; a aprovação do conhecimento permanece manual. Também é necessário definir a operação da equipe que responderá conversas, confirmará horários e tratará renovação, cancelamento e inadimplência. O roteiro completo está em `docs/production-activation.md`.
 
 Sem essas credenciais não há cobrança real, login Google real, envio real ou homologação. O código fica preparado; a ativação depende das contas externas do proprietário.
 

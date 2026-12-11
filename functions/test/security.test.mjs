@@ -30,7 +30,7 @@ test("subscription backend keeps card data transient and grants only server plan
   assert.match(source, /getSubscriptionPlan\(planId\)/);
   assert.match(source, /subscriptionPlans\/\$\{planId\}/);
   assert.match(source, /enforceAppCheck: true/);
-  const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\n {2}\};\n {2}const batch/)?.[1] || "";
+  const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\r?\n {2}\};\r?\n {2}const batch/)?.[1] || "";
   assert.match(subscriptionRecord, /providerSubscriptionId/);
   assert.match(subscriptionRecord, /courseIds/);
   assert.match(subscriptionRecord, /\.\.\.period/);
@@ -47,4 +47,23 @@ test("subscription lifecycle expires access and follows signed provider events",
   assert.match(source, /invoice\.payment\?\.status === "approved"/);
   assert.match(source, /subscriptionIndex/);
   assert.match(source, /expiresAt: Timestamp/);
+});
+
+test("Mini Expert checkout grants access only after approved provider payment", () => {
+  assert.match(source, /marketplacePricing/);
+  assert.match(source, /productType === "expert"/);
+  assert.match(source, /hasCourseAccess\(uid, courseId\)/);
+  assert.match(source, /status === "approved" && price\.expert\?\.id/);
+  assert.match(source, /expertEntitlements/);
+  assert.match(source, /grantCourse: productType === "bundle"/);
+});
+
+test("Mini Expert brain keeps drafts private and student conversations isolated", () => {
+  assert.match(source, /requireAdmin\(request\)/);
+  assert.match(source, /miniExperts\/\$\{expertId\}\/private\/draft/);
+  assert.match(source, /miniExperts\/\$\{expertId\}\/versions\/\$\{versionId\}/);
+  assert.match(source, /users\/\$\{uid\}\/expertConversations/);
+  assert.match(source, /approvedKnowledge/);
+  assert.match(source, /blocksSensitive/);
+  assert.match(source, /enforceAppCheck: true/);
 });

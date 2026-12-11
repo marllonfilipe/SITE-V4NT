@@ -14,8 +14,13 @@ service cloud.firestore {
         && courseId in get(/databases/$(database)/documents/users/$(uid)/subscriptions/current).data.courseIds;
     }
     function courseAccess(uid, courseId) {
-      return exists(/databases/$(database)/documents/users/$(uid)/enrollments/$(courseId))
+      return (exists(/databases/$(database)/documents/users/$(uid)/enrollments/$(courseId))
+        && get(/databases/$(database)/documents/users/$(uid)/enrollments/$(courseId)).data.active == true)
         || activeSubscription(uid, courseId);
+    }
+    function expertAccess(uid, expertId) {
+      return exists(/databases/$(database)/documents/users/$(uid)/expertEntitlements/$(expertId))
+        && get(/databases/$(database)/documents/users/$(uid)/expertEntitlements/$(expertId)).data.active == true;
     }
 
     match /catalog/{courseId} {
@@ -120,6 +125,43 @@ service cloud.firestore {
           && (!request.resource.data.keys().hasAny(['meetingUrl']) || validText(request.resource.data.meetingUrl, 500));
         allow delete: if false;
       }
+
+      match /expertEntitlements/{expertId} {
+        allow read: if owner(uid) || admin();
+        allow write: if false;
+      }
+
+      match /expertConversations/{messageId} {
+        allow read: if owner(uid) || admin();
+        allow write: if false;
+      }
+
+      match /expertProgress/{expertId} {
+        allow read: if owner(uid) || admin();
+        allow write: if false;
+      }
+    }
+
+    match /miniExperts/{expertId} {
+      allow read: if resource.data.status == 'published' || admin();
+      allow create, update, delete: if admin();
+
+      match /private/{documentId} {
+        allow read, write: if admin();
+      }
+
+      match /versions/{versionId} {
+        allow read, write: if admin();
+      }
+
+      match /trainingMessages/{messageId} {
+        allow read, write: if admin();
+      }
+    }
+
+    match /expertAdminAudit/{auditId} {
+      allow read: if admin();
+      allow write: if false;
     }
 
     match /subscriptionPlans/{planId} {

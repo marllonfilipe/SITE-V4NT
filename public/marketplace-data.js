@@ -46,7 +46,7 @@
   function createLocalAdapter(config) {
     const namespace = config.namespace || "vant.marketplace.v2";
     const adminEmails = new Set((config.localAdminEmails || []).map(normalizeEmail));
-    const demoAccounts = new Map((config.demoAccounts || []).map((account) => [normalizeEmail(account.email), account]));
+    const localAccounts = new Map((config.localAccounts || []).map((account) => [normalizeEmail(account.email), account]));
     const key = (type, id) => `${namespace}:${type}${id ? `:${id}` : ""}`;
     let identity = safeJson(sessionStorage.getItem(key("session")), null);
 
@@ -57,7 +57,7 @@
     async function readAccount(email) {
       const id = await accountId(email);
       let record = safeJson(localStorage.getItem(key("account", id)), null);
-      const preset = demoAccounts.get(normalizeEmail(email));
+      const preset = localAccounts.get(normalizeEmail(email));
       if (!record && preset?.salt && preset?.passwordHash) {
         record = {
           email: normalizeEmail(preset.email),
@@ -119,16 +119,15 @@
       async processSubscription({ planId }) {
         if (!["start", "pro", "business"].includes(planId)) throw new Error("Plano de assinatura inválido.");
         return {
-          subscriptionId: `demo_${Date.now().toString(36)}`,
+          subscriptionId: `local_${Date.now().toString(36)}`,
           planId,
           status: "active",
           currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
-          demo: true,
         };
       },
       async cancelSubscription() {
         if (!identity) throw new Error("Entre em sua conta para cancelar a assinatura.");
-        return { status: "cancelled", demo: true };
+        return { status: "cancelled" };
       },
       async loadMentorWorkspace() {
         if (!identity) return { messages: [], requests: [] };
@@ -149,6 +148,74 @@
         workspace.requests = [...(workspace.requests || []), request].slice(-30);
         localStorage.setItem(key("mentor", identity.id), JSON.stringify(workspace));
         return request;
+      },
+      async loadMiniExperts() {
+        const shared = safeJson(localStorage.getItem(key("shared")), null);
+        return (shared?.miniExperts || []).filter((item) => item.status === "published" || identity?.role === "admin");
+      },
+      async loadExpertWorkspace() {
+        if (!identity) return { entitlements: [], conversations: [], progress: [] };
+        return safeJson(localStorage.getItem(key("experts", identity.id)), null) || { entitlements: [], conversations: [], progress: [] };
+      },
+      async chatMiniExpert({ expertId, message }) {
+        if (!identity) throw new Error("Entre em sua conta para conversar.");
+        const workspace = await this.loadExpertWorkspace(), entitlement = workspace.entitlements.find((item) => item.id === expertId && item.active);
+        if (!entitlement) throw new Error("Acesso ao Mini Expert não autorizado.");
+        const experts = await this.loadMiniExperts(), expert = experts.find((item) => item.id === expertId), version = expert?.publishedVersion;
+        if (!expert || !version) throw new Error("Versão publicada indisponível.");
+        const engine = window.VantIntelligence.createExpertEngine(version), answer = engine.answer(message, { courseTitle: expert.courseTitle || "mentoria VANT" });
+        workspace.conversations.push({ id: `U-${Date.now()}`, expertId, role: "user", text: String(message).slice(0, 1200), createdAt: new Date().toISOString() });
+        const response = { id: `A-${Date.now()}`, expertId, role: "assistant", text: answer.text, sources: answer.sources, createdAt: new Date().toISOString() };
+        workspace.conversations.push(response); workspace.conversations = workspace.conversations.slice(-300);
+        localStorage.setItem(key("experts", identity.id), JSON.stringify(workspace));
+        return response;
+      },
+      async saveMiniExpertProgress(input) {
+        if (!identity) throw new Error("Entre em sua conta para salvar o progresso.");
+        const workspace = await this.loadExpertWorkspace(), index = workspace.progress.findIndex((item) => item.id === input.expertId);
+        const next = { id: input.expertId, expertId: input.expertId, goal: String(input.goal || "").slice(0, 300), tasks: (input.tasks || []).slice(0, 12) };
+        if (index >= 0) workspace.progress[index] = { ...workspace.progress[index], ...next }; else workspace.progress.push(next);
+        localStorage.setItem(key("experts", identity.id), JSON.stringify(workspace));
+        return next;
+      },
+      async loadAdminMiniExperts() {
+        if (identity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        return safeJson(localStorage.getItem(key("admin-experts")), []);
+      },
+      async saveMiniExpertDraft(input) {
+        if (identity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const list = await this.loadAdminMiniExperts(), index = list.findIndex((item) => item.id === input.id), current = index >= 0 ? list[index] : { id: input.id, versions: [], training: [] };
+        const next = { ...current, name: input.draft.name, description: input.draft.description, courseId: String(input.draft.courseId), status: input.status || current.status || "draft", draft: input.draft };
+        if (index >= 0) list[index] = next; else list.push(next);
+        localStorage.setItem(key("admin-experts"), JSON.stringify(list));
+        return next;
+      },
+      async addExpertTrainingMessage(expertId, message) {
+        const list = await this.loadAdminMiniExperts(), expert = list.find((item) => item.id === expertId);
+        if (!expert) throw new Error("Mini Expert não encontrado.");
+        const item = { id: `T-${Date.now()}`, role: message.role === "assistant" ? "assistant" : "admin", text: String(message.text || "").slice(0, 4000), createdAt: new Date().toISOString() };
+        expert.training = [...(expert.training || []), item].slice(-100); localStorage.setItem(key("admin-experts"), JSON.stringify(list)); return item;
+      },
+      async publishMiniExpert(expertId) {
+        const list = await this.loadAdminMiniExperts(), expert = list.find((item) => item.id === expertId);
+        if (!expert?.draft?.approvedKnowledge?.some((item) => item.approved)) throw new Error("Aprove ao menos um bloco de conhecimento.");
+        const version = { ...expert.draft, id: `${Date.now()}`, versionId: `${Date.now()}`, publishedAt: new Date().toISOString() };
+        expert.versions = [version, ...(expert.versions || [])]; expert.publishedVersion = version; expert.status = "published";
+        localStorage.setItem(key("admin-experts"), JSON.stringify(list));
+        const shared = safeJson(localStorage.getItem(key("shared")), {}) || {};
+        shared.miniExperts = list.filter((item) => item.status === "published").map((item) => ({ id: item.id, name: item.name, description: item.description, courseId: item.courseId, status: item.status, priceCents: item.draft.priceCents, bundlePriceCents: item.draft.bundlePriceCents, specialty: item.draft.specialty, objective: item.draft.objective, accent: item.draft.accent, publishedVersion: item.publishedVersion }));
+        localStorage.setItem(key("shared"), JSON.stringify(shared)); return { expertId, versionId: version.versionId, status: "published" };
+      },
+      async restoreMiniExpertVersion(expertId, versionId) {
+        const list = await this.loadAdminMiniExperts(), expert = list.find((item) => item.id === expertId), version = expert?.versions?.find((item) => String(item.versionId || item.id) === String(versionId));
+        if (!version) throw new Error("Versão não encontrada."); expert.draft = { ...version }; expert.status = "draft"; localStorage.setItem(key("admin-experts"), JSON.stringify(list)); return { expertId, restoredFrom: versionId, status: "draft" };
+      },
+      async previewMiniExpert(expertId, message) {
+        const expert = (await this.loadAdminMiniExperts()).find((item) => item.id === expertId);
+        if (!expert?.draft) throw new Error("Rascunho não encontrado."); return window.VantIntelligence.createExpertEngine(expert.draft).answer(message, { courseTitle: "mentoria VANT" });
+      },
+      async uploadMiniExpertMaterial() {
+        throw new Error("O envio seguro de materiais requer o ambiente Firebase.");
       },
       async signOut() {
         identity = null;
@@ -182,7 +249,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

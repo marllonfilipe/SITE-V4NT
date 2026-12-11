@@ -30,6 +30,17 @@ for (const item of seed.subscriptionPlans || []) {
   const { id, ...data } = item;
   batch.set(db.doc(`subscriptionPlans/${id}`), { ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 }
+for (const item of seed.miniExperts || []) {
+  const { id, ...draft } = item, versionId = "seed-v1";
+  batch.set(db.doc(`miniExperts/${id}`), {
+    expertId: id, name: draft.name, description: draft.description, courseId: draft.courseId,
+    objective: draft.objective, specialty: draft.specialty, priceCents: draft.priceCents,
+    bundlePriceCents: draft.bundlePriceCents, accent: draft.accent, status: "published",
+    publishedVersionId: versionId, updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+  batch.set(db.doc(`miniExperts/${id}/private/draft`), { ...draft, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(db.doc(`miniExperts/${id}/versions/${versionId}`), { ...draft, versionId, publishedAt: FieldValue.serverTimestamp(), publishedBy: "seed" }, { merge: true });
+}
 
 await batch.commit();
-console.log(`Marketplace VANT carregado em ${projectId}: ${seed.catalog.length} mentorias e ${(seed.subscriptionPlans || []).length} planos.`);
+console.log(`Marketplace VANT carregado em ${projectId}: ${seed.catalog.length} mentorias, ${(seed.subscriptionPlans || []).length} planos e ${(seed.miniExperts || []).length} Mini Experts.`);

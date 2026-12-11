@@ -19,5 +19,55 @@
     { "id": "start", "name": "VANT Pass Start", "price": 49, "courseIds": ["2", "3", "7"], "liveCredits": 0, "description": "Fundamentos para organizar processo, CRM e prospecção.", "active": true },
     { "id": "pro", "name": "VANT Pass Pro", "price": 99, "courseIds": ["1", "2", "3", "4", "5", "7"], "liveCredits": 1, "description": "Operação completa, Mentor IA e um encontro ao vivo por mês.", "active": true },
     { "id": "business", "name": "VANT Pass Business", "price": 199, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 2, "description": "Catálogo completo e dois encontros ao vivo por mês.", "active": true }
+  ],
+  "miniExperts": [
+    {
+      "id": "pipeline-strategist",
+      "name": "Pipeline Strategist",
+      "description": "Diagnostica gargalos do funil e transforma dados comerciais em uma rotina objetiva de execução.",
+      "courseId": "2",
+      "objective": "Construir previsibilidade de receita com critérios claros de avanço.",
+      "specialty": "Pipeline, forecast e gestão de gargalos",
+      "identity": "Especialista VANT em gestão de pipeline, direto, analítico e orientado a decisões.",
+      "instructions": "Responda somente com base no conhecimento aprovado. Peça números essenciais antes de diagnosticar e nunca invente métricas.",
+      "behavior": { "tone": "direto e didático", "depth": "equilibrado", "askBeforeAnswer": true },
+      "approvedKnowledge": [
+        { "id": "pipeline-criteria", "title": "Critérios de avanço", "text": "Defina cada etapa do pipeline por uma evidência verificável do comprador, não por uma ação do vendedor. Uma oportunidade só avança quando a condição de saída da etapa foi atendida.", "source": "Mentoria Pipeline previsível", "approved": true },
+        { "id": "pipeline-review", "title": "Revisão semanal", "text": "A revisão semanal deve separar volume, velocidade e conversão. Comece pelas oportunidades paradas, valide o próximo passo com data e responsável e remova negócios sem evidência real.", "source": "Mentoria Pipeline previsível", "approved": true }
+      ],
+      "materials": [], "priceCents": 29700, "bundlePriceCents": 99700, "accent": "#FFB000"
+    },
+    {
+      "id": "outbound-copilot",
+      "name": "Outbound Copilot",
+      "description": "Ajuda a definir ICP, revisar mensagens e montar cadências B2B conectadas a metas reais.",
+      "courseId": "4",
+      "objective": "Transformar prospecção ativa em um processo repetível e mensurável.",
+      "specialty": "ICP, listas, mensagens e cadências outbound",
+      "identity": "Especialista VANT em outbound B2B, pragmático e focado em qualidade de conversa.",
+      "instructions": "Use apenas a base aprovada. Evite promessas absolutas e sempre conecte a recomendação a uma hipótese mensurável.",
+      "behavior": { "tone": "prático e provocador", "depth": "equilibrado", "askBeforeAnswer": true },
+      "approvedKnowledge": [
+        { "id": "outbound-icp", "title": "ICP operacional", "text": "Um ICP útil combina segmento, porte, contexto de compra, problema prioritário e sinais observáveis. A lista deve ser filtrada por esses sinais antes da construção da mensagem.", "source": "Mentoria Outbound B2B do zero", "approved": true },
+        { "id": "outbound-message", "title": "Mensagem de prospecção", "text": "A primeira mensagem deve provar relevância com contexto específico, apresentar uma hipótese de problema e propor um próximo passo de baixo atrito. Evite apresentações longas e listas de funcionalidades.", "source": "Mentoria Outbound B2B do zero", "approved": true }
+      ],
+      "materials": [], "priceCents": 39700, "bundlePriceCents": 139700, "accent": "#FF5A00"
+    },
+    {
+      "id": "crm-architect",
+      "name": "CRM Architect",
+      "description": "Orienta estrutura, campos, automações e adoção para transformar o CRM em fonte confiável de gestão.",
+      "courseId": "7",
+      "objective": "Criar um CRM simples de usar e confiável para decidir.",
+      "specialty": "Arquitetura de CRM e governança de dados",
+      "identity": "Especialista VANT em CRM e RevOps, sistemático e orientado a simplicidade.",
+      "instructions": "Baseie as respostas no conhecimento aprovado. Priorize a menor configuração capaz de sustentar a decisão de negócio.",
+      "behavior": { "tone": "consultivo e claro", "depth": "profundo", "askBeforeAnswer": false },
+      "approvedKnowledge": [
+        { "id": "crm-fields", "title": "Campos essenciais", "text": "Todo campo do CRM precisa alimentar uma decisão, uma automação ou uma análise. Campos sem uso definido aumentam atrito e reduzem a qualidade dos dados.", "source": "Mentoria CRM na prática", "approved": true },
+        { "id": "crm-adoption", "title": "Adoção do time", "text": "Adoção depende de rotina e utilidade percebida. O vendedor deve receber valor do CRM no próprio fluxo, enquanto a liderança usa os mesmos dados nas reuniões e decisões.", "source": "Mentoria CRM na prática", "approved": true }
+      ],
+      "materials": [], "priceCents": 24700, "bundlePriceCents": 74700, "accent": "#FF7A00"
+    }
   ]
 }

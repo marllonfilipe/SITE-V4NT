@@ -28,6 +28,11 @@ As assinaturas usam o mesmo princípio: o plano, preço, biblioteca e créditos 
 - Firestore/Storage com negação por padrão, biblioteca liberada por compra ou assinatura ativa e limites de campos/tamanho;
 - CSP, HSTS, proteção de enquadramento, isolamento de origem, política de permissões, `nosniff` e bloqueio de cache para os módulos do Marketplace;
 - núcleo de recomendação local bloqueando CPF, cartão, senha, token e chave de API;
+- Mini Experts consultando somente conhecimento aprovado da versão publicada, com rascunho e treinamento privados;
+- direito ao Mini Expert validado no servidor em conjunto com o acesso ao curso vinculado;
+- conversas e progresso de especialista isolados por `uid`, sem escrita direta do cliente;
+- materiais de especialista com lista de tipos, limite de 20 MB, upload administrativo e leitura condicionada ao acesso duplo;
+- publicação e restauração de versão limitadas a custom claim administrativa e registradas em auditoria;
 - segredos somente no Secret Manager; arquivos públicos aceitam apenas chaves públicas.
 
 ## Operação obrigatória

@@ -29,6 +29,22 @@ function requireAuth(request) {
   return { uid: request.auth.uid, email: String(request.auth.token.email) };
 }
 
+function requireAdmin(request) {
+  const identity = requireAuth(request);
+  if (request.auth?.token?.admin !== true) throw new HttpsError("permission-denied", "Permissão administrativa necessária.");
+  return identity;
+}
+
+async function hasCourseAccess(uid, courseId) {
+  const [enrollment, subscription] = await Promise.all([
+    db.doc(`users/${uid}/enrollments/${courseId}`).get(),
+    db.doc(`users/${uid}/subscriptions/current`).get(),
+  ]);
+  if (enrollment.exists && enrollment.data()?.active !== false) return true;
+  const plan = subscription.data(), expiry = plan?.expiresAt?.toMillis?.() || 0;
+  return subscription.exists && plan.status === "active" && expiry > Date.now() && Array.isArray(plan.courseIds) && plan.courseIds.map(String).includes(String(courseId));
+}
+
 async function enforceCheckoutRate(uid) {
   const ref = db.doc(`rateLimits/checkout_${uid}`), now = Date.now(), windowMs = 5 * 60 * 1000;
   await db.runTransaction(async (transaction) => {
@@ -104,14 +120,37 @@ async function pricing(courseId, couponCode, includeBump) {
   return { course, bump, discountPct, totalCents };
 }
 
+async function marketplacePricing(data, uid) {
+  const productType = ["course", "expert", "bundle"].includes(data.productType) ? data.productType : "course";
+  const courseId = String(data.courseId || ""), expertId = String(data.expertId || "");
+  if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
+  if (productType === "course") return { ...(await pricing(courseId, data.coupon, data.includeBump === true)), productType, expert: null, grantCourse: true };
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  const [courseSnapshot, expertSnapshot] = await Promise.all([db.doc(`catalog/${courseId}`).get(), db.doc(`miniExperts/${expertId}`).get()]);
+  const courseData = courseSnapshot.data(), expertData = expertSnapshot.data();
+  if (!courseSnapshot.exists || courseData?.published !== true || !expertSnapshot.exists || expertData?.status !== "published" || String(expertData.courseId) !== courseId) {
+    throw new HttpsError("not-found", "Produto indisponível.");
+  }
+  if (productType === "expert" && !(await hasCourseAccess(uid, courseId))) {
+    throw new HttpsError("failed-precondition", "A mentoria vinculada é necessária para comprar este Mini Expert separadamente.");
+  }
+  const cents = Number(productType === "bundle" ? expertData.bundlePriceCents : expertData.priceCents);
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new HttpsError("failed-precondition", "Preço do Mini Expert não configurado.");
+  return {
+    course: { id: courseId, title: cleanText(courseData.title, 120) },
+    expert: { id: expertId, name: cleanText(expertData.name, 120) },
+    bump: null, discountPct: 0, totalCents: cents, productType, grantCourse: productType === "bundle",
+  };
+}
+
 async function mercadoPagoPayment(orderId, price, form, uid) {
   const payload = {
     ...form,
     transaction_amount: price.totalCents / 100,
-    description: cleanText(price.course.title, 120),
+    description: cleanText(price.expert ? `${price.expert.name} · ${price.course.title}` : price.course.title, 120),
     external_reference: orderId,
     notification_url: webhookUrl.value(),
-    metadata: { order_id: orderId, uid, course_id: String(price.course.id || "") },
+    metadata: { order_id: orderId, uid, course_id: String(price.course.id || ""), expert_id: String(price.expert?.id || ""), product_type: price.productType || "course" },
   };
   const response = await fetch("https://api.mercadopago.com/v1/payments", {
     method: "POST",
@@ -135,13 +174,20 @@ async function persistPayment(orderId, payment, price, uid) {
   };
   const batch = db.batch();
   batch.set(db.doc(`orders/${orderId}`), orderPatch, { merge: true });
+  const orderTitle = price.expert ? `${price.expert.name} · ${price.course.title}` : price.course.title;
   batch.set(db.doc(`users/${uid}/orders/${orderId}`), {
-    no: orderId, t: price.course.title, v: price.totalCents / 100, m: cleanText(payment.payment_type_id, 30),
+    no: orderId, t: orderTitle, v: price.totalCents / 100, m: cleanText(payment.payment_type_id, 30),
     d: nowDate(), demo: false, ...orderPatch,
   }, { merge: true });
-  if (status === "approved") {
+  if (status === "approved" && price.grantCourse !== false) {
     batch.set(db.doc(`users/${uid}/enrollments/${courseId}`), {
       courseId, orderId, active: true, purchasedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+  if (status === "approved" && price.expert?.id) {
+    batch.set(db.doc(`users/${uid}/expertEntitlements/${price.expert.id}`), {
+      expertId: price.expert.id, courseId, orderId, active: true, source: price.productType,
+      purchasedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
   }
   await batch.commit();
@@ -157,14 +203,19 @@ async function persistPayment(orderId, payment, price, uid) {
   }
 }
 
+function validPaymentAmount(payment, expectedCents) {
+  const paidCents = Math.round(Number(payment?.transaction_amount) * 100);
+  return payment?.currency_id === "BRL" && Number.isSafeInteger(paidCents) && paidCents === Number(expectedCents);
+}
+
 export const processMarketplacePayment = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
   const { uid, email } = requireAuth(request), data = request.data || {}, courseId = String(data.courseId || "");
   if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
   await enforceCheckoutRate(uid);
-  const price = await pricing(courseId, data.coupon, data.includeBump === true);
+  const price = await marketplacePricing(data, uid);
   const form = safePaymentForm(data.formData, email), orderId = crypto.randomUUID();
   await db.doc(`orders/${orderId}`).create({
-    uid, courseId, expectedCents: price.totalCents, currency: "BRL", status: "creating", provider: "mercado_pago",
+    uid, courseId, expertId: price.expert?.id || "", productType: price.productType, expectedCents: price.totalCents, currency: "BRL", status: "creating", provider: "mercado_pago",
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
   });
   let payment;
@@ -173,6 +224,10 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
   } catch (error) {
     await db.doc(`orders/${orderId}`).set({ status: "provider_error", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     throw error;
+  }
+  if (!validPaymentAmount(payment, price.totalCents)) {
+    await db.doc(`orders/${orderId}`).set({ status: "manual_review", securityReason: "amount_or_currency_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    throw new HttpsError("failed-precondition", "O pagamento requer revisão antes da liberação do acesso.");
   }
   await persistPayment(orderId, payment, price, uid);
   const transaction = payment.point_of_interaction?.transaction_data || {};
@@ -354,8 +409,8 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
     if (!validId(orderId)) { res.status(202).send("Ignored"); return; }
     const orderRef = db.doc(`orders/${orderId}`), orderSnapshot = await orderRef.get();
     if (!orderSnapshot.exists) { res.status(202).send("Unknown order"); return; }
-    const order = orderSnapshot.data(), paidCents = Math.round(Number(payment.transaction_amount) * 100);
-    if (payment.currency_id !== "BRL" || paidCents !== Number(order.expectedCents)) {
+    const order = orderSnapshot.data();
+    if (!validPaymentAmount(payment, order.expectedCents)) {
       await orderRef.set({ status: "manual_review", securityReason: "amount_or_currency_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       res.status(202).send("Review required"); return;
     }
@@ -363,12 +418,141 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
     const previousEvent = await eventRef.get();
     if (previousEvent.data()?.status === "processed") { res.status(200).send("Duplicate"); return; }
     await eventRef.set({ paymentId, orderId, status: "received", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    const courseSnapshot = await db.doc(`catalog/${order.courseId}`).get();
-    const price = { course: { id: order.courseId, title: courseSnapshot.data()?.title || "Mentoria VANT" }, totalCents: order.expectedCents };
+    const [courseSnapshot, expertSnapshot] = await Promise.all([
+      db.doc(`catalog/${order.courseId}`).get(),
+      order.expertId ? db.doc(`miniExperts/${order.expertId}`).get() : Promise.resolve(null),
+    ]);
+    const price = {
+      course: { id: order.courseId, title: courseSnapshot.data()?.title || "Mentoria VANT" },
+      expert: order.expertId ? { id: order.expertId, name: expertSnapshot?.data()?.name || "Mini Expert VANT" } : null,
+      productType: order.productType || "course",
+      grantCourse: order.productType !== "expert",
+      totalCents: order.expectedCents,
+    };
     await persistPayment(orderId, payment, price, order.uid);
     await eventRef.set({ status: "processed", processedAt: FieldValue.serverTimestamp() }, { merge: true });
     res.status(200).send("OK");
   } catch { res.status(500).send("Temporary failure"); }
+});
+
+const EXPERT_ALLOWED_TYPES = new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"]);
+const expertTokens = (value) => cleanText(value, 4000).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((item) => item.length > 2).slice(0, 100);
+const blocksSensitive = (value) => /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b(?:\d[ -]*?){13,19}\b|\b(?:senha|password|token|api[ _-]?key|chave secreta)\s*[:=]/i.test(String(value || ""));
+
+function validateExpertDraft(raw) {
+  const draft = raw && typeof raw === "object" ? raw : {};
+  const courseId = String(draft.courseId || ""), name = cleanText(draft.name, 120), description = cleanText(draft.description, 600);
+  if (!validId(courseId) || !name || !description) throw new HttpsError("invalid-argument", "Nome, descrição e mentoria vinculada são obrigatórios.");
+  const knowledge = Array.isArray(draft.approvedKnowledge) ? draft.approvedKnowledge.slice(0, 120).map((item, index) => ({
+    id: validId(item?.id) ? String(item.id) : `knowledge_${index + 1}`,
+    title: cleanText(item?.title, 140), text: cleanText(item?.text, 12000), source: cleanText(item?.source, 180), approved: item?.approved === true,
+  })).filter((item) => item.title && item.text && item.approved) : [];
+  return {
+    name, description, courseId, objective: cleanText(draft.objective, 500), specialty: cleanText(draft.specialty, 180),
+    identity: cleanText(draft.identity, 500), instructions: cleanText(draft.instructions, 8000), behavior: {
+      tone: cleanText(draft.behavior?.tone, 80) || "direto e didático",
+      depth: ["conciso", "equilibrado", "profundo"].includes(draft.behavior?.depth) ? draft.behavior.depth : "equilibrado",
+      askBeforeAnswer: draft.behavior?.askBeforeAnswer === true,
+    },
+    approvedKnowledge: knowledge,
+    materials: Array.isArray(draft.materials) ? draft.materials.slice(0, 80).map((item) => ({ id: cleanText(item?.id, 80), name: cleanText(item?.name, 180), path: cleanText(item?.path, 500), contentType: cleanText(item?.contentType, 120), size: Number(item?.size) || 0 })).filter((item) => validId(item.id) && item.path && EXPERT_ALLOWED_TYPES.has(item.contentType) && item.size > 0 && item.size <= 20 * 1024 * 1024) : [],
+    priceCents: Math.max(0, Math.round(Number(draft.priceCents) || 0)), bundlePriceCents: Math.max(0, Math.round(Number(draft.bundlePriceCents) || 0)),
+    accent: /^#[0-9a-f]{6}$/i.test(draft.accent) ? draft.accent : "#FF7A00",
+  };
+}
+
+function expertAnswer(question, version, course) {
+  const safe = cleanText(question, 1200);
+  if (!safe) throw new HttpsError("invalid-argument", "Escreva uma pergunta.");
+  if (blocksSensitive(safe)) return { text: "Por segurança, remova CPF, cartão, senha, token ou outro dado confidencial antes de continuar.", sources: [] };
+  const terms = new Set(expertTokens(safe));
+  const entries = (version.approvedKnowledge || []).map((entry) => {
+    const haystack = expertTokens(`${entry.title} ${entry.text}`), score = haystack.reduce((sum, token) => sum + (terms.has(token) ? 1 : 0), 0);
+    return { ...entry, score };
+  }).sort((a, b) => b.score - a.score);
+  const selected = entries.filter((entry) => entry.score > 0).slice(0, 3);
+  const source = selected[0] || entries[0];
+  if (!source) return { text: `Ainda não há conhecimento aprovado suficiente para responder com segurança sobre “${safe}”. Consulte a mentoria ${cleanText(course?.title, 120)} ou peça ao administrador para ampliar a base.`, sources: [] };
+  const excerpt = cleanText(source.text, version.behavior?.depth === "profundo" ? 1600 : version.behavior?.depth === "conciso" ? 500 : 900);
+  return { text: `${excerpt}\n\nPróximo passo: aplique isso a um caso real da mentoria ${cleanText(course?.title, 120)} e registre o resultado para acompanhar sua evolução.`, sources: selected.map((entry) => ({ id: entry.id, title: entry.title, source: entry.source })).slice(0, 3) };
+}
+
+export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAdmin(request), expertId = String(request.data?.expertId || "");
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
+  if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");
+  const draft = validateExpertDraft(draftSnapshot.data()), course = await db.doc(`catalog/${draft.courseId}`).get();
+  if (!course.exists || course.data()?.published !== true) throw new HttpsError("failed-precondition", "A mentoria vinculada precisa estar publicada.");
+  if (!draft.approvedKnowledge.length) throw new HttpsError("failed-precondition", "Aprove ao menos um bloco de conhecimento antes de publicar.");
+  if (draft.priceCents <= 0 || draft.bundlePriceCents <= 0) throw new HttpsError("failed-precondition", "Configure os preços individual e do pacote.");
+  const versionId = `${Date.now()}_${crypto.randomUUID().slice(0, 8)}`, version = { ...draft, versionId, publishedAt: FieldValue.serverTimestamp(), publishedBy: uid };
+  const batch = db.batch();
+  batch.set(db.doc(`miniExperts/${expertId}/versions/${versionId}`), version);
+  batch.set(db.doc(`miniExperts/${expertId}`), { expertId, name: draft.name, description: draft.description, courseId: draft.courseId, objective: draft.objective, specialty: draft.specialty, priceCents: draft.priceCents, bundlePriceCents: draft.bundlePriceCents, accent: draft.accent, status: "published", publishedVersionId: versionId, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(db.doc(`expertAdminAudit/${crypto.randomUUID()}`), { action: "publish", expertId, versionId, adminUid: uid, createdAt: FieldValue.serverTimestamp() });
+  await batch.commit();
+  return { expertId, versionId, status: "published" };
+});
+
+export const restoreMiniExpertVersion = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAdmin(request), expertId = String(request.data?.expertId || ""), versionId = String(request.data?.versionId || "");
+  if (!validId(expertId) || !validId(versionId)) throw new HttpsError("invalid-argument", "Versão inválida.");
+  const snapshot = await db.doc(`miniExperts/${expertId}/versions/${versionId}`).get();
+  if (!snapshot.exists) throw new HttpsError("not-found", "Versão não encontrada.");
+  const restored = validateExpertDraft(snapshot.data()), batch = db.batch();
+  batch.set(db.doc(`miniExperts/${expertId}/private/draft`), { ...restored, restoredFrom: versionId, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid });
+  batch.set(db.doc(`expertAdminAudit/${crypto.randomUUID()}`), { action: "restore", expertId, versionId, adminUid: uid, createdAt: FieldValue.serverTimestamp() });
+  await batch.commit();
+  return { expertId, restoredFrom: versionId, status: "draft" };
+});
+
+export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  requireAdmin(request); const expertId = String(request.data?.expertId || "");
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
+  if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");
+  const draft = validateExpertDraft(draftSnapshot.data()), course = await db.doc(`catalog/${draft.courseId}`).get();
+  return expertAnswer(request.data?.message, draft, course.data());
+});
+
+export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), message = cleanText(request.data?.message, 1200);
+  if (!validId(expertId) || !message) throw new HttpsError("invalid-argument", "Mensagem inválida.");
+  const rateRef = db.doc(`rateLimits/expert_${uid}`), now = Date.now();
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(rateRef), value = snapshot.data() || {}, start = Number(value.windowStart || now), count = now - start < 60000 ? Number(value.count || 0) : 0;
+    if (count >= 20) throw new HttpsError("resource-exhausted", "Muitas mensagens em sequência. Aguarde um minuto.");
+    transaction.set(rateRef, { windowStart: count ? start : now, count: count + 1, updatedAt: Timestamp.now() });
+  });
+  const [expertSnapshot, entitlement] = await Promise.all([db.doc(`miniExperts/${expertId}`).get(), db.doc(`users/${uid}/expertEntitlements/${expertId}`).get()]);
+  const expert = expertSnapshot.data();
+  if (!expertSnapshot.exists || expert.status !== "published" || !entitlement.exists || entitlement.data()?.active !== true) throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
+  if (!(await hasCourseAccess(uid, String(expert.courseId)))) throw new HttpsError("permission-denied", "A mentoria vinculada não está disponível para esta conta.");
+  const [versionSnapshot, courseSnapshot] = await Promise.all([db.doc(`miniExperts/${expertId}/versions/${expert.publishedVersionId}`).get(), db.doc(`catalog/${expert.courseId}`).get()]);
+  if (!versionSnapshot.exists) throw new HttpsError("failed-precondition", "Versão publicada indisponível.");
+  const answer = expertAnswer(message, versionSnapshot.data(), courseSnapshot.data()), batch = db.batch(), userMessageId = crypto.randomUUID(), assistantMessageId = crypto.randomUUID();
+  batch.set(db.doc(`users/${uid}/expertConversations/${userMessageId}`), { expertId, role: "user", text: message, createdAt: FieldValue.serverTimestamp() });
+  batch.set(db.doc(`users/${uid}/expertConversations/${assistantMessageId}`), { expertId, role: "assistant", text: answer.text, sources: answer.sources, versionId: expert.publishedVersionId, createdAt: FieldValue.serverTimestamp() });
+  batch.set(db.doc(`users/${uid}/expertProgress/${expertId}`), { expertId, messageCount: FieldValue.increment(2), lastInteractionAt: FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+  return { id: assistantMessageId, expertId, role: "assistant", text: answer.text, sources: answer.sources };
+});
+
+export const saveMiniExpertProgress = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), goal = cleanText(request.data?.goal, 300);
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  const [expertSnapshot, entitlement] = await Promise.all([db.doc(`miniExperts/${expertId}`).get(), db.doc(`users/${uid}/expertEntitlements/${expertId}`).get()]);
+  const expert = expertSnapshot.data();
+  if (!expertSnapshot.exists || expert.status !== "published" || !entitlement.exists || entitlement.data()?.active !== true || !(await hasCourseAccess(uid, String(expert.courseId)))) {
+    throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
+  }
+  const tasks = Array.isArray(request.data?.tasks) ? request.data.tasks.slice(0, 12).map((task, index) => ({
+    id: validId(task?.id) ? String(task.id) : `task_${index + 1}`,
+    title: cleanText(task?.title, 160), done: task?.done === true,
+  })).filter((task) => task.title) : [];
+  await db.doc(`users/${uid}/expertProgress/${expertId}`).set({ expertId, goal, tasks, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { expertId, goal, tasks };
 });
 
 async function sendEmail(event, user) {

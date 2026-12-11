@@ -23,8 +23,8 @@
 
     async function services() {
       if (!servicePromise) servicePromise = (async () => {
-        const [appSdk, authSdk, firestoreSdk, functionsSdk, appCheckSdk] = await Promise.all([
-          sdk("app"), sdk("auth"), sdk("firestore"), sdk("functions"), sdk("app-check"),
+        const [appSdk, authSdk, firestoreSdk, functionsSdk, appCheckSdk, storageSdk] = await Promise.all([
+          sdk("app"), sdk("auth"), sdk("firestore"), sdk("functions"), sdk("app-check"), sdk("storage"),
         ]);
         const config = await resolveConfig();
         const app = appSdk.initializeApp(config);
@@ -32,6 +32,7 @@
         await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
         const db = firestoreSdk.getFirestore(app);
         const functions = functionsSdk.getFunctions(app, appConfig.functions?.region || "southamerica-east1");
+        const storage = storageSdk.getStorage(app);
         const check = appConfig.appCheck || {};
         if (check.enabled && check.siteKey) {
           const Provider = check.provider === "v3" ? appCheckSdk.ReCaptchaV3Provider : appCheckSdk.ReCaptchaEnterpriseProvider;
@@ -40,7 +41,7 @@
             isTokenAutoRefreshEnabled: true,
           });
         }
-        return { app, auth, db, functions, authSdk, firestoreSdk, functionsSdk };
+        return { app, auth, db, functions, storage, authSdk, firestoreSdk, functionsSdk, storageSdk };
       })();
       return servicePromise;
     }
@@ -250,6 +251,8 @@
         const callable = functionsSdk.httpsCallable(functions, "processMarketplacePayment");
         const result = await callable({
           courseId: String(input.courseId),
+          expertId: cleanText(input.expertId, 80),
+          productType: ["course", "expert", "bundle"].includes(input.productType) ? input.productType : "course",
           coupon: cleanText(input.coupon, 40),
           includeBump: input.includeBump === true,
           formData: input.formData,
@@ -308,6 +311,93 @@
         const payload = { courseId: String(input.courseId), date: cleanText(input.date, 10), period: cleanText(input.period, 10), topic: cleanText(input.topic, 280), status: "requested", createdAt: firestoreSdk.serverTimestamp() };
         const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "users", firebaseUser.uid, "mentorRequests"), payload);
         return { id: ref.id, ...payload, courseId: Number(input.courseId), createdAt: new Date().toISOString() };
+      },
+      async loadMiniExperts() {
+        const { db, firestoreSdk } = await services();
+        const source = cachedIdentity?.role === "admin"
+          ? firestoreSdk.collection(db, "miniExperts")
+          : firestoreSdk.query(firestoreSdk.collection(db, "miniExperts"), firestoreSdk.where("status", "==", "published"));
+        const snapshot = await firestoreSdk.getDocs(source);
+        return snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.status === "published" || cachedIdentity?.role === "admin");
+      },
+      async loadExpertWorkspace() {
+        const firebaseUser = await currentUser();
+        const { db, firestoreSdk } = await services();
+        const userRef = firestoreSdk.doc(db, "users", firebaseUser.uid);
+        const [entitlements, conversations, progress] = await Promise.all([
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertEntitlements")),
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertConversations")),
+          firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertProgress")),
+        ]);
+        return {
+          entitlements: entitlements.docs.map((item) => ({ id: item.id, ...item.data() })),
+          conversations: conversations.docs.map((item) => ({ id: item.id, ...item.data(), createdAt: item.data().createdAt?.toDate?.().toISOString?.() || "" })).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).slice(-300),
+          progress: progress.docs.map((item) => ({ id: item.id, ...item.data() })),
+        };
+      },
+      async chatMiniExpert(input) {
+        const { functions, functionsSdk } = await services();
+        const callable = functionsSdk.httpsCallable(functions, "chatMiniExpert");
+        const result = await callable({ expertId: cleanText(input?.expertId, 80), message: cleanText(input?.message, 1200) });
+        return result.data;
+      },
+      async saveMiniExpertProgress(input) {
+        const { functions, functionsSdk } = await services();
+        const callable = functionsSdk.httpsCallable(functions, "saveMiniExpertProgress");
+        const result = await callable({ expertId: cleanText(input?.expertId, 80), goal: cleanText(input?.goal, 300), tasks: Array.isArray(input?.tasks) ? input.tasks.slice(0, 12) : [] });
+        return result.data;
+      },
+      async loadAdminMiniExperts() {
+        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const { db, firestoreSdk } = await services(), roots = await firestoreSdk.getDocs(firestoreSdk.collection(db, "miniExperts"));
+        return Promise.all(roots.docs.map(async (root) => {
+          const [draft, versions, training] = await Promise.all([
+            firestoreSdk.getDoc(firestoreSdk.doc(root.ref, "private", "draft")),
+            firestoreSdk.getDocs(firestoreSdk.collection(root.ref, "versions")),
+            firestoreSdk.getDocs(firestoreSdk.collection(root.ref, "trainingMessages")),
+          ]);
+          return { id: root.id, ...root.data(), draft: draft.exists() ? draft.data() : null, versions: versions.docs.map((item) => ({ id: item.id, ...item.data() })).sort((a, b) => String(b.id).localeCompare(String(a.id))), training: training.docs.map((item) => ({ id: item.id, ...item.data() })).slice(-100) };
+        }));
+      },
+      async saveMiniExpertDraft(input) {
+        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const id = cleanText(input?.id, 80);
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error("Identificador inválido.");
+        const { db, firestoreSdk } = await services(), root = firestoreSdk.doc(db, "miniExperts", id), draft = input.draft || {}, current = await firestoreSdk.getDoc(root);
+        const batch = firestoreSdk.writeBatch(db);
+        if (!current.exists()) batch.set(root, { expertId: id, name: cleanText(draft.name, 120), description: cleanText(draft.description, 600), courseId: String(draft.courseId || ""), status: "draft", updatedAt: firestoreSdk.serverTimestamp() });
+        batch.set(firestoreSdk.doc(root, "private", "draft"), { ...draft, updatedAt: firestoreSdk.serverTimestamp(), updatedBy: cachedIdentity.id }, { merge: false });
+        await batch.commit();
+        return { id, ...draft, status: input.status || "draft" };
+      },
+      async addExpertTrainingMessage(expertId, message) {
+        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const { db, firestoreSdk } = await services(), text = cleanText(message?.text, 4000);
+        const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "miniExperts", cleanText(expertId, 80), "trainingMessages"), { role: message?.role === "assistant" ? "assistant" : "admin", text, createdAt: firestoreSdk.serverTimestamp(), createdBy: cachedIdentity.id });
+        return { id: ref.id, role: message?.role === "assistant" ? "assistant" : "admin", text };
+      },
+      async publishMiniExpert(expertId) {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "publishMiniExpert")({ expertId: cleanText(expertId, 80) });
+        return result.data;
+      },
+      async restoreMiniExpertVersion(expertId, versionId) {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "restoreMiniExpertVersion")({ expertId: cleanText(expertId, 80), versionId: cleanText(versionId, 80) });
+        return result.data;
+      },
+      async previewMiniExpert(expertId, message) {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "previewMiniExpert")({ expertId: cleanText(expertId, 80), message: cleanText(message, 1200) });
+        return result.data;
+      },
+      async uploadMiniExpertMaterial(expertId, file) {
+        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"];
+        if (!file || file.size <= 0 || file.size > 20 * 1024 * 1024 || !allowed.includes(file.type)) throw new Error("Use PDF, DOCX, TXT, CSV, XLSX, PNG, JPG ou WEBP de até 20 MB.");
+        const { storage, storageSdk } = await services(), materialId = crypto.randomUUID(), safeName = String(file.name || "material").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120), path = `mini-experts/${cleanText(expertId, 80)}/materials/${materialId}_${safeName}`;
+        await storageSdk.uploadBytes(storageSdk.ref(storage, path), file, { contentType: file.type, customMetadata: { expertId: cleanText(expertId, 80), uploadedBy: cachedIdentity.id } });
+        return { id: materialId, name: cleanText(file.name, 180), path, contentType: file.type, size: file.size };
       },
     };
   }

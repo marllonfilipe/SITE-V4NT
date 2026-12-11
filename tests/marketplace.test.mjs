@@ -11,6 +11,7 @@ const marketplaceModules = [
   "marketplace-membership.js",
   "marketplace-experience.js",
   "marketplace-shell.js",
+  "marketplace-experts.js",
   "marketplace-admin.js",
 ];
 const browserModules = [
@@ -246,7 +247,7 @@ test("covers the four Marketplace missions without claiming external homologatio
 
   for (const contract of [
     "PAGAMENTO PROTEGIDO",
-    "PEDIDO CONFIRMADO",
+    "Pagamento aprovado",
     "validCPF",
     "validCard",
     "Minha biblioteca",
@@ -303,4 +304,54 @@ test("Academy product links into a real Marketplace detail route", async () => {
   assert.match(paths, /academyEntry = "\/marketplace\.html"/);
   assert.match(component, /academyEntry}#mentoria=1/);
   assert.match(await appSource(), /#mentoria=\(\\d\+\)/);
+});
+
+test("ships Mini Experts with secure products, versioning and isolated student chats", async () => {
+  const html = await appSource();
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
+  const runtime = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  const seed = JSON.parse(await readFile(new URL("../firebase/seed/marketplace.json", import.meta.url), "utf8"));
+
+  for (const contract of [
+    "Mini Experts",
+    "INTELIGÊNCIA ESPECIALIZADA VANT",
+    "Conhecimento aprovado",
+    "Laboratório",
+    "Publicar versão",
+    "Dados isolados por aluno",
+    "productType",
+  ]) assert.ok(html.includes(contract), `missing Mini Expert contract: ${contract}`);
+
+  assert.match(backend, /publishMiniExpert/);
+  assert.match(backend, /restoreMiniExpertVersion/);
+  assert.match(backend, /chatMiniExpert/);
+  assert.match(backend, /expertEntitlements/);
+  assert.match(backend, /hasCourseAccess/);
+  assert.match(backend, /priceCents/);
+  assert.match(backend, /bundlePriceCents/);
+  assert.match(firestore, /miniExperts\/\{expertId\}/);
+  assert.match(firestore, /expertConversations\/\{messageId\}/);
+  assert.match(firestore, /allow write: if false/);
+  assert.match(storage, /safeExpertMaterial/);
+  assert.match(storage, /request\.resource\.size <= 20 \* 1024 \* 1024/);
+  assert.equal(seed.miniExperts.length, 3);
+  assert.match(runtime, /localHost \? "local" : "firebase"/);
+});
+
+test("Mini Expert intelligence only answers from approved knowledge and blocks secrets", async () => {
+  const intelligenceSource = await readFile(new URL("../public/vant-intelligence.js", import.meta.url), "utf8");
+  const context = { window: {} };
+  vm.runInNewContext(intelligenceSource, context, { filename: "vant-intelligence.js" });
+  const expert = context.window.VantIntelligence.createExpertEngine({
+    approvedKnowledge: [
+      { id: "approved", title: "Pipeline", text: "Revise oportunidades paradas toda semana.", approved: true },
+      { id: "draft", title: "Segredo", text: "Este conteúdo não pode ser usado.", approved: false },
+    ],
+    behavior: { depth: "conciso" },
+  });
+  assert.match(expert.answer("Como revisar meu pipeline?").text, /oportunidades paradas/);
+  assert.doesNotMatch(expert.answer("Como revisar meu pipeline?").text, /não pode ser usado/);
+  assert.match(expert.answer("minha senha: abc123").text, /remova CPF/i);
 });

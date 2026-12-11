@@ -2,8 +2,8 @@ type DemoKind = "pipeline" | "inbox" | "leads" | "agents" | "revenue" | "automat
 
 export function PlatformModuleDemo({ kind }: { kind: DemoKind }) {
   if (kind === "pipeline") {
-    return <div className="module-demo module-demo-pipeline" aria-label="Demonstração ilustrativa de pipeline comercial">
-      <div className="demo-toolbar"><span>Pipeline comercial</span><small>R$ 428 mil em aberto</small></div>
+    return <div className="module-demo module-demo-pipeline" aria-label="Demonstração ilustrativa de funil comercial">
+      <div className="demo-toolbar"><span>Funil comercial</span><small>R$ 428 mil em aberto</small></div>
       <div className="demo-pipeline-grid">
         <div className="demo-pipeline-column"><span>QUALIFICAÇÃO <b>3</b></span><article><strong>Atlas Tecnologia</strong><small>R$ 32 mil · Júlia</small></article><article><strong>Grupo Norte</strong><small>R$ 18 mil · Caio</small></article></div>
         <div className="demo-pipeline-column is-active"><span>PROPOSTA <b>2</b></span><article><strong>Indústria Orion</strong><small>R$ 76 mil · Marina</small><em>2 dias sem ação</em></article><article><strong>Logcom</strong><small>R$ 41 mil · Júlia</small></article></div>
@@ -28,7 +28,7 @@ export function PlatformModuleDemo({ kind }: { kind: DemoKind }) {
   }
 
   if (kind === "leads") {
-    return <div className="module-demo module-demo-leads" aria-label="Demonstração ilustrativa de inteligência de leads">
+    return <div className="module-demo module-demo-leads" aria-label="Demonstração ilustrativa de inteligência de oportunidades">
       <div className="demo-toolbar"><span>Empresas priorizadas</span><small>ICP: Indústrias · 100–500 funcionários</small></div>
       <div className="demo-lead-head"><span>EMPRESA</span><span>ADERÊNCIA</span><span>DECISOR</span><span>PRIORIDADE</span></div>
       {[
@@ -43,9 +43,9 @@ export function PlatformModuleDemo({ kind }: { kind: DemoKind }) {
     return <div className="module-demo module-demo-agents" aria-label="Demonstração ilustrativa do painel de agentes de inteligência artificial">
       <div className="demo-agent-rail">
         <span>AGENTES</span>
-        <button className="is-active" type="button"><i>01</i><span><strong>AI SDR</strong><small>Pesquisa e qualificação</small></span></button>
-        <button type="button"><i>02</i><span><strong>Sales Copilot</strong><small>Conversas e follow-ups</small></span></button>
-        <button type="button"><i>03</i><span><strong>Deal Intelligence</strong><small>Riscos e oportunidades</small></span></button>
+        <button className="is-active" type="button"><i>01</i><span><strong>Pré-vendas com IA</strong><small>Pesquisa e qualificação</small></span></button>
+        <button type="button"><i>02</i><span><strong>Assistente de vendas</strong><small>Conversas e acompanhamentos</small></span></button>
+        <button type="button"><i>03</i><span><strong>Análise de negociações</strong><small>Riscos e oportunidades</small></span></button>
       </div>
       <div className="demo-agent-workspace">
         <span>TAREFA EM EXECUÇÃO</span><h5>Priorize as contas com maior potencial para esta semana.</h5>
@@ -58,7 +58,7 @@ export function PlatformModuleDemo({ kind }: { kind: DemoKind }) {
 
   if (kind === "revenue") {
     return <div className="module-demo module-demo-revenue" aria-label="Demonstração ilustrativa de inteligência de receita">
-      <div className="demo-metrics"><article><span>PIPELINE</span><strong>R$ 428 mil</strong><small>+12% no período</small></article><article><span>CONVERSÃO</span><strong>24,8%</strong><small>+3,2 pontos</small></article><article><span>CICLO MÉDIO</span><strong>31 dias</strong><small>−4 dias</small></article></div>
+      <div className="demo-metrics"><article><span>FUNIL COMERCIAL</span><strong>R$ 428 mil</strong><small>+12% no período</small></article><article><span>CONVERSÃO</span><strong>24,8%</strong><small>+3,2 pontos</small></article><article><span>CICLO MÉDIO</span><strong>31 dias</strong><small>−4 dias</small></article></div>
       <div className="demo-revenue-main">
         <div className="demo-chart"><span>RECEITA POR SEMANA</span><div>{[42, 58, 48, 71, 63, 86, 76, 94].map((height, index) => <i key={index} style={{ height: `${height}%` }} />)}</div><small>SEM 1 <b>SEM 8</b></small></div>
         <div className="demo-insight"><span>LEITURA DA IA</span><strong>O maior gargalo está entre proposta e negociação.</strong><p>R$ 117 mil estão há mais de sete dias sem atividade.</p><em>Revisar 6 oportunidades hoje →</em></div>
@@ -67,13 +67,13 @@ export function PlatformModuleDemo({ kind }: { kind: DemoKind }) {
   }
 
   return <div className="module-demo module-demo-automation" aria-label="Demonstração ilustrativa de um fluxo de automação comercial">
-    <div className="demo-toolbar"><span>Fluxo: novo lead qualificado</span><small>ATIVO · versão 04</small></div>
+    <div className="demo-toolbar"><span>Fluxo: nova oportunidade qualificada</span><small>ATIVO · versão 04</small></div>
     <div className="demo-flow">
-      <article><i>01</i><span><small>GATILHO</small><strong>Novo lead recebido</strong></span></article><b>→</b>
+      <article><i>01</i><span><small>GATILHO</small><strong>Nova oportunidade recebida</strong></span></article><b>→</b>
       <article><i>02</i><span><small>IA</small><strong>Classificar aderência</strong></span></article><b>→</b>
-      <article><i>03</i><span><small>CONDIÇÃO</small><strong>Score maior que 80</strong></span></article><b>→</b>
+      <article><i>03</i><span><small>CONDIÇÃO</small><strong>Indicador maior que 80</strong></span></article><b>→</b>
       <article><i>04</i><span><small>AÇÃO</small><strong>Atribuir e criar tarefa</strong></span></article>
     </div>
-    <div className="demo-flow-result"><span>ÚLTIMA EXECUÇÃO</span><strong>Lead classificado e atribuído a Marina</strong><small>há 2 minutos · 4 etapas concluídas</small></div>
+    <div className="demo-flow-result"><span>ÚLTIMA EXECUÇÃO</span><strong>Oportunidade classificada e atribuída a Marina</strong><small>há 2 minutos · 4 etapas concluídas</small></div>
   </div>;
 }

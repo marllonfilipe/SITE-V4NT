@@ -1,6 +1,6 @@
 /* eslint-disable no-undef, @typescript-eslint/no-unused-vars, no-empty */
 const P={
-1:{n:"Rafael Moura",r:"Head de Revenue",s:"#C68A5E",h:"#1d1a18",st:"short",c:"#1f2228"},
+1:{n:"Rafael Moura",r:"Liderança de receita",s:"#C68A5E",h:"#1d1a18",st:"short",c:"#1f2228"},
 2:{n:"Camila Duarte",r:"Diretora comercial",s:"#F0C8A8",h:"#6b3a1e",st:"long",c:"#2a2d33"},
 3:{n:"Bruno Alves",r:"Líder de SDR",s:"#8a5a3c",h:"#111",st:"short",c:"#1f2228",g:1},
 4:{n:"Juliana Prado",r:"Especialista em outbound",s:"#D9A47C",h:"#2a1a12",st:"bun",c:"#2a2d33"},
@@ -26,7 +26,7 @@ const PUB=()=>M.filter(m=>m.pub!==false);
 const S={};[[1,128,640],[2,96,512],[3,74,301],[4,61,255],[5,88,430],[6,43,190],[7,52,240],[8,35,170]].forEach(([id,n,w])=>{const m=M.find(x=>x.id===id);if(m)S[id]={s:n,r:n*m.price,w}});
 const getS=id=>S[id]||(S[id]={s:0,r:0,w:0});
 const ST=[{n:"Ana Beatriz Rocha",e:"ana.rocha@exemplo.com",b:4,sp:4088,h:31.5,u:"hoje"},{n:"Carlos Eduardo Lima",e:"carlos.lima@exemplo.com",b:3,sp:3391,h:22,u:"ontem"},{n:"Marina Souza",e:"marina.souza@exemplo.com",b:3,sp:2791,h:27.4,u:"hoje"},{n:"Rodrigo Teixeira",e:"rodrigo.t@exemplo.com",b:2,sp:2694,h:9.8,u:"há 3 dias"},{n:"Patrícia Gomes",e:"patricia.g@exemplo.com",b:2,sp:1894,h:19.2,u:"hoje"},{n:"Felipe Andrade",e:"felipe.a@exemplo.com",b:1,sp:1497,h:14.6,u:"há 2 dias"},{n:"Juliana Pires",e:"juliana.p@exemplo.com",b:1,sp:997,h:6.3,u:"há 5 dias"},{n:"Henrique Costa",e:"henrique.c@exemplo.com",b:1,sp:697,h:11.1,u:"ontem"}];
-const LOG=[{w:"Ana Beatriz Rocha",t:"Revenue Engine",v:1497,d:"há 2 h"},{w:"Rodrigo Teixeira",t:"Outbound B2B do zero",v:1197,d:"há 5 h"},{w:"Marina Souza",t:"Dados para vendas",v:997,d:"ontem"},{w:"Carlos Eduardo Lima",t:"Pipeline previsível",v:897,d:"ontem"}];
+const LOG=[{w:"Ana Beatriz Rocha",t:"Motor de Receita",v:1497,d:"há 2 h"},{w:"Rodrigo Teixeira",t:"Prospecção ativa B2B do zero",v:1197,d:"há 5 h"},{w:"Marina Souza",t:"Dados para vendas",v:997,d:"ontem"},{w:"Carlos Eduardo Lima",t:"Funil comercial previsível",v:897,d:"ontem"}];
 const topRow=a=>`<div class="row"><h2>Mais vendidas esta semana</h2><div class="track">${a.map((m,i)=>`<div class="tp"><span class="num">${i+1}</span>${card(m,"post")}</div>`).join("")}</div></div>`;
 function render(){document.body.dataset.page="home";document.body.dataset.v=view;const q=$("#q");if(q)q.value="";const sr=document.querySelector(".srch");if(sr)sr.classList.remove("on");
  const pb=PUB(),f=pb[0],a=M.filter(m=>own.has(m.id));
@@ -36,7 +36,7 @@ function render(){document.body.dataset.page="home";document.body.dataset.v=view
  if(view==="plans"){renderSubscriptions();renderPM();return}
  if(view==="support"){renderMentorDesk();renderPM();return}
  const score=typeof revenueScore==="function"?revenueScore():82,next=typeof recommendCourse==="function"?recommendCourse():M[4];
- const rs=`<div class="rs"><div><b>Seu Revenue Score</b><small>Estimativa baseada no seu progresso</small></div><div class="rsb"><i style="width:${score}%"></i></div><strong>${score}<small>/100</small></strong><button class="btn s" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>`;
+ const rs=`<div class="rs"><div><b>Seu Indicador de Receita</b><small>Estimativa baseada no seu progresso</small></div><div class="rsb"><i style="width:${score}%"></i></div><strong>${score}<small>/100</small></strong><button class="btn s" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>`;
  const top=[...pb].sort((x,y)=>getS(y.id).s-getS(x.id).s).slice(0,8);
  $("#main").innerHTML=view==="lib"?`<div class="row"><h2>Minha biblioteca</h2></div>`+(a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<div class="empty">Você ainda não tem mentorias. Escolha uma no catálogo e comece hoje.</div>`):rs+row("Continue assistindo",a)+(top.length?topRow(top):"")+[...new Set(pb.map(m=>m.cat))].map(c=>row(c,pb.filter(m=>m.cat===c))).join("");
  renderPM()}

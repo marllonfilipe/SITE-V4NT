@@ -19,7 +19,7 @@ const questions: { id: QuestionId; eyebrow: string; title: string; options: { la
     title: "Em qual ponto a operação comercial perde mais capacidade hoje?",
     options: [
       { label: "Geração de oportunidades qualificadas", value: "acquisition" },
-      { label: "Organização do processo e pipeline", value: "process" },
+      { label: "Organização do processo e funil comercial", value: "process" },
       { label: "Conversão entre etapas", value: "conversion" },
       { label: "Uso do CRM e qualidade dos dados", value: "crm" },
       { label: "Tarefas manuais e falta de automação", value: "automation" },
@@ -56,7 +56,7 @@ const questions: { id: QuestionId; eyebrow: string; title: string; options: { la
     title: "Onde a equipe mais perde tempo na execução?",
     options: [
       { label: "Atualização manual de dados", value: "data" },
-      { label: "Follow-ups e cadências", value: "followup" },
+      { label: "Acompanhamentos e cadências", value: "followup" },
       { label: "Distribuição e priorização de oportunidades", value: "priorities" },
       { label: "Relatórios e acompanhamento", value: "reporting" },
       { label: "Integração entre ferramentas", value: "integration" },
@@ -96,25 +96,25 @@ function getRecommendation(answers: Answers): Recommendation {
 
   if (moment === "diagnose" || support === "score" || bottleneck === "unknown") {
     return {
-      product: "VANT Score",
+      product: "Diagnóstico VANT",
       eyebrow: "PORTA DE ENTRADA",
       description: "O próximo passo é identificar o gargalo com clareza antes de escolher uma frente de implementação.",
-      nextStep: "O diagnóstico organiza evidências, prioridades e o plano para o próximo Sprint.",
+      nextStep: "O diagnóstico organiza evidências, prioridades e o plano para o próximo Ciclo de Implementação.",
     };
   }
 
   if (moment === "multiple" || moment === "predictability" || support === "system") {
     return {
-      product: "VANT Revenue System",
+      product: "Sistema de Receita VANT",
       eyebrow: "OPERAÇÃO INTEGRADA",
       description: "Os sinais indicam gargalos em mais de uma frente e necessidade de coordenar processo, dados e tecnologia.",
-      nextStep: "O VANT Revenue System organiza a evolução da operação como um sistema único.",
+      nextStep: "O Sistema de Receita VANT organiza a evolução da operação como um sistema único.",
     };
   }
 
   if (support === "mentoring") {
     return {
-      product: "LinkedIn Revenue Mentoring",
+      product: "Mentoria Comercial no LinkedIn",
       eyebrow: "CAPACITAÇÃO",
       description: "O momento pede método, acompanhamento e construção de capacidade interna para a equipe.",
       nextStep: "A mentoria orienta líderes e equipes na aplicação do método com autonomia.",
@@ -123,36 +123,36 @@ function getRecommendation(answers: Answers): Recommendation {
 
   if (bottleneck === "acquisition") {
     return {
-      product: "LinkedIn Revenue Sprint",
+      product: "Ciclo Comercial no LinkedIn",
       eyebrow: "GERAR DEMANDA",
       description: "A prioridade parece estar em estruturar aquisição, posicionamento, prospecção e cadências.",
-      nextStep: "O Sprint implementa a frente de demanda com escopo e rotina de execução definidos.",
+      nextStep: "O Ciclo de Implementação implementa a frente de demanda com escopo e rotina de execução definidos.",
     };
   }
 
   if (bottleneck === "crm" || answers.crm === "underused" || answers.crm === "scattered" || answers.crm === "missing" || support === "crm") {
     return {
-      product: "Revenue CRM Sprint",
+      product: "Ciclo de Organização do CRM",
       eyebrow: "CENTRALIZAR",
       description: "A operação precisa transformar o CRM em centro de dados, rotina e tomada de decisão.",
-      nextStep: "O Sprint implanta ou reorganiza o CRM para apoiar a execução comercial.",
+      nextStep: "O Ciclo de Implementação implanta ou reorganiza o CRM para apoiar a execução comercial.",
     };
   }
 
   if (bottleneck === "automation" || bottleneck === "ai" || answers.execution === "data" || answers.execution === "integration" || support === "automation") {
     return {
-      product: bottleneck === "ai" ? "AI Productivity Sprint" : "Automation Sprint",
+      product: bottleneck === "ai" ? "Ciclo de Produtividade com IA" : "Ciclo de Automação",
       eyebrow: bottleneck === "ai" ? "APLICAR IA" : "AUTOMATIZAR",
       description: bottleneck === "ai" ? "A prioridade está em aplicar IA de forma prática à produtividade comercial." : "A operação perde tempo em tarefas repetitivas e conexões manuais entre ferramentas.",
-      nextStep: bottleneck === "ai" ? "O Sprint traduz IA em rotinas úteis para a equipe comercial." : "O Sprint configura automações para reduzir trabalho manual e organizar fluxos críticos.",
+      nextStep: bottleneck === "ai" ? "O Ciclo de Implementação traduz IA em rotinas úteis para a equipe comercial." : "O Ciclo de Implementação configura automações para reduzir trabalho manual e organizar fluxos críticos.",
     };
   }
 
   return {
-    product: "Revenue Process Sprint",
+    product: "Ciclo de Processo Comercial",
     eyebrow: "ORGANIZAR",
     description: "Os sinais indicam que a operação precisa de mais clareza em etapas, critérios, cadências e responsabilidades.",
-    nextStep: "O Sprint estrutura o processo para dar consistência à execução comercial.",
+    nextStep: "O Ciclo de Implementação estrutura o processo para dar consistência à execução comercial.",
   };
 }
 
@@ -266,7 +266,7 @@ export function DiagnosticExperience() {
           <h2 id="diagnostic-title">A prioridade inicial parece ser <span>{recommendation.product}.</span></h2>
           <p>{recommendation.description}</p>
           <div className="diagnostic-next"><small>PRÓXIMO PASSO</small><strong>{recommendation.nextStep}</strong></div>
-           <p className="diagnostic-disclaimer">Esta é uma indicação inicial baseada nas suas respostas. Se você ainda não conhece o gargalo, o VANT Score ajuda a confirmar prioridades; se já conhece, você pode avançar diretamente para a solução indicada.</p>
+           <p className="diagnostic-disclaimer">Esta é uma indicação inicial baseada nas suas respostas. Se você ainda não conhece o gargalo, o Diagnóstico VANT ajuda a confirmar prioridades; se já conhece, você pode avançar diretamente para a solução indicada.</p>
           <button className="button" type="button" onClick={scrollToForm}>Preencher formulário <span className="arrow" aria-hidden="true">→︎</span></button>
         </div>}
       </div>

@@ -1,9 +1,9 @@
 import { Reveal } from "./Reveal";
 
 const capabilities = [
-  ["01", "Revenue Intelligence", "Interpreta dados comerciais, evidencia gargalos e organiza recomendações para priorizar oportunidades."],
-  ["02", "AI Agents", "Apoiam pesquisa, qualificação, preparação de reuniões e follow-ups a partir do contexto da operação."],
-  ["03", "Automation Engine", "Conecta processos e ferramentas para transformar decisões em tarefas, notificações e fluxos operacionais."],
+  ["01", "Inteligência de Receita", "Interpreta dados comerciais, evidencia gargalos e organiza recomendações para priorizar oportunidades."],
+  ["02", "Agentes de IA", "Apoiam pesquisa, qualificação, preparação de reuniões e acompanhamentos a partir do contexto da operação."],
+  ["03", "Motor de Automação", "Conecta processos e ferramentas para transformar decisões em tarefas, notificações e fluxos operacionais."],
 ];
 
 export function PlatformHomeSection() {
@@ -17,7 +17,7 @@ export function PlatformHomeSection() {
 
       <Reveal className="platform-interface">
         <div className="platform-interface-bar"><span /><span /><span /><strong>VANT PLATFORM</strong><small>INTERFACE DEMONSTRATIVA</small></div>
-        <img src="/images/vant-platform-dashboard.jpg" alt="Dashboard da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
+        <img src="/images/vant-platform-dashboard.jpg" alt="Painel da VANT Platform com visão de operação comercial, funil comercial e recomendações de inteligência artificial" loading="lazy" decoding="async" />
       </Reveal>
 
       <div className="platform-capabilities">

@@ -3,21 +3,21 @@ import { PlatformModuleDemo } from "./PlatformModuleDemo";
 
 const modules = [
   {
-    "title": "CRM & Pipeline",
+    "title": "CRM e funil comercial",
     "headline": "Nenhuma oportunidade sem acompanhamento.",
     "description": "Centralize empresas, contatos, negociações, responsáveis e histórico em um único ambiente.",
     "features": [
-      "Pipeline visual.",
+      "Funil comercial visual.",
       "Histórico de interações.",
       "Etapas e responsáveis.",
-      "Classificação e prioridade de leads.",
+      "Classificação e prioridade de oportunidades.",
       "Alertas para oportunidades sem movimentação."
     ],
-    "demo": "pipeline com negócios por etapa, responsável, valor e alerta de negociação parada.",
+    "demo": "funil comercial com oportunidades por etapa, responsável, valor e alerta de negociação parada.",
     "demoKind": "pipeline" as const
   },
   {
-    "title": "WhatsApp Relationship Inbox",
+    "title": "Central de relacionamento pelo WhatsApp",
     "headline": "Todas as conversas comerciais em um só lugar.",
     "description": "Centralize o relacionamento com leads e clientes, acompanhe o histórico e use IA para resumir conversas e identificar próximos passos.",
     "features": [
@@ -27,11 +27,11 @@ const modules = [
       "Identificação de assuntos e oportunidades.",
       "Próximas ações e acompanhamento."
     ],
-    "demo": "caixa de entrada com conversas, resumo gerado por IA e sugestão de follow-up.",
+    "demo": "caixa de entrada com conversas, resumo gerado por IA e sugestão de acompanhamento.",
     "demoKind": "inbox" as const
   },
   {
-    "title": "Lead Intelligence",
+    "title": "Inteligência de oportunidades",
     "headline": "Encontre quem tem potencial antes de gastar tempo prospectando.",
     "description": "Pesquise empresas, identifique decisores e priorize contatos com maior aderência ao seu perfil de cliente ideal.",
     "features": [
@@ -45,20 +45,20 @@ const modules = [
     "demoKind": "leads" as const
   },
   {
-    "title": "AI Agents",
+    "title": "Agentes de IA",
     "headline": "Agentes especializados para executar tarefas comerciais.",
     "description": "Use agentes de IA para pesquisar, qualificar, analisar e preparar ações dentro do contexto da operação.",
     "features": [
-      "AI SDR: pesquisa e qualificação de oportunidades.",
-      "Sales Copilot: preparação de conversas e follow-ups.",
-      "Deal Intelligence: análise de negociações e riscos.",
-      "Customer Intelligence: leitura de histórico e oportunidades na base."
+      "Pré-vendas com IA: pesquisa e qualificação de oportunidades.",
+      "Assistente de vendas: preparação de conversas e acompanhamentos.",
+      "Análise de negociações: avaliação de oportunidades e riscos.",
+      "Inteligência sobre clientes: leitura de histórico e oportunidades na base."
     ],
     "demo": "painel de agentes com tarefa solicitada, análise produzida e ação recomendada.",
     "demoKind": "agents" as const
   },
   {
-    "title": "Revenue Intelligence",
+    "title": "Inteligência de Receita",
     "headline": "Descubra onde a operação perde oportunidades e o que precisa de atenção.",
     "description": "Analise o desempenho comercial, identifique gargalos e priorize ações com base nos dados da operação.",
     "features": [
@@ -68,17 +68,17 @@ const modules = [
       "Identificação de gargalos.",
       "Recomendações de prioridade."
     ],
-    "demo": "dashboard com indicadores, gargalos identificados e recomendações da IA.",
+    "demo": "painel com indicadores, gargalos identificados e recomendações da IA.",
     "demoKind": "revenue" as const
   },
   {
-    "title": "Automation Engine",
+    "title": "Motor de Automação",
     "headline": "Pare de executar manualmente o que pode acontecer automaticamente.",
     "description": "Conecte gatilhos, condições, tarefas e agentes para automatizar rotinas comerciais.",
     "features": [
       "Distribuição de leads.",
       "Alertas e tarefas automáticas.",
-      "Cadências e follow-ups.",
+      "Cadências e acompanhamentos.",
       "Atualizações de CRM.",
       "Fluxos com condições e etapas."
     ],
@@ -91,22 +91,22 @@ const operationProblems = [
   ["Leads sem retorno", "contatos interessados ficam esquecidos depois da primeira conversa."],
   ["CRM desatualizado", "vendedores deixam de registrar informações e o gestor perde visibilidade."],
   ["WhatsApp descentralizado", "conversas espalhadas dificultam o acompanhamento da equipe."],
-  ["Negociações paradas", "oportunidades esfriam sem alertas ou follow-ups no momento certo."],
+  ["Negociações paradas", "oportunidades esfriam sem alertas ou acompanhamentos no momento certo."],
   ["Trabalho manual", "a equipe perde horas pesquisando, classificando e atualizando informações."],
   ["Gestão sem contexto", "relatórios mostram números, mas não deixam claro o que precisa ser feito."],
 ];
 
 const audiences = [
   ["Lideranças comerciais", "Para quem precisa enxergar o pipeline, os riscos e as prioridades sem depender de relatórios dispersos."],
-  ["Times de vendas", "Para equipes que precisam organizar conversas, follow-ups e próximos passos em uma rotina única."],
+  ["Times de vendas", "Para equipes que precisam organizar conversas, acompanhamentos e próximos passos em uma rotina única."],
   ["Operações B2B", "Para empresas com ciclos consultivos, múltiplos decisores e necessidade de contexto em cada oportunidade."],
   ["Empresas em crescimento", "Para operações que já vendem e precisam ganhar controle, capacidade e previsibilidade para escalar."],
 ];
 
 const plans = [
-  { name: "Essencial", label: "ORGANIZAR", description: "Estruture a base da operação e concentre o acompanhamento comercial.", features: ["CRM & Pipeline", "Lead Intelligence", "Painéis essenciais"] },
-  { name: "Growth", label: "CONECTAR", description: "Conecte relacionamento, execução e automações no dia a dia do time.", features: ["Tudo do Essencial", "WhatsApp Relationship Inbox", "Automation Engine"], featured: true },
-  { name: "Intelligence", label: "EVOLUIR", description: "Transforme os dados da operação em prioridades, análises e ações assistidas.", features: ["Tudo do Growth", "AI Agents", "Revenue Intelligence"] },
+  { name: "Essencial", label: "ORGANIZAR", description: "Estruture a base da operação e concentre o acompanhamento comercial.", features: ["CRM e funil comercial", "Inteligência de oportunidades", "Painéis essenciais"] },
+  { name: "Crescimento", label: "CONECTAR", description: "Conecte relacionamento, execução e automações no dia a dia do time.", features: ["Tudo do Essencial", "Central de relacionamento pelo WhatsApp", "Motor de Automação"], featured: true },
+  { name: "Inteligência", label: "EVOLUIR", description: "Transforme os dados da operação em prioridades, análises e ações assistidas.", features: ["Tudo de Crescimento", "Agentes de IA", "Inteligência de Receita"] },
   { name: "Sob medida", label: "PERSONALIZAR", description: "Combine módulos, integrações e regras específicas para sua operação.", features: ["Escopo modular", "Integrações personalizadas", "Implantação assistida"] },
 ];
 
@@ -129,19 +129,19 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
         <p>A VANT implementa a Platform de acordo com o processo da empresa, conecta CRM, WhatsApp, inteligência artificial e automações e orienta a equipe para operar os fluxos com contexto e controle.</p>
         <p><strong>Conversas centralizadas. Resumos com IA. Oportunidades sob controle.</strong></p>
         <div className="button-row"><a className="button" href="#platform-modulos">Conhecer a plataforma</a><a className="button button-ghost" href="#platform-demo">Ver demonstração</a></div>
-        <p><small>CRM + WhatsApp Relationship Inbox + Revenue Intelligence + AI Agents + Automation Engine.</small></p>
+        <p><small>CRM + Central de relacionamento pelo WhatsApp + Inteligência de Receita + Agentes de IA + Motor de Automação.</small></p>
       </Reveal>
 
       <nav className="platform-navigation" aria-label="Seções da VANT Platform">
         <a className="button button-small button-ghost" href="#platform">Visão geral</a>
         <a className="button button-small button-ghost" href="#platform-problema">Problemas que resolve</a>
-        <a className="button button-small button-ghost" href="#platform-demo">VANT AI em ação</a>
+        <a className="button button-small button-ghost" href="#platform-demo">IA da VANT em ação</a>
         <a className="button button-small button-ghost" href="#platform-modulos">Módulos</a>
         <a className="button button-small button-ghost" href="#platform-execucao">Da informação à execução</a>
         <a className="button button-small button-ghost" href="#platform-integracoes">Integrações</a>
         <a className="button button-small button-ghost" href="#platform-publico">Para quem é</a>
         <a className="button button-small button-ghost" href="#platform-planos">Planos</a>
-        <a className="button button-small button-ghost" href="#platform-faq">FAQ</a>
+        <a className="button button-small button-ghost" href="#platform-faq">Perguntas frequentes</a>
       </nav>
 
       <section id="platform-problema" aria-labelledby="platform-problema-titulo">
@@ -163,7 +163,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
 
       <section id="platform-demo" aria-labelledby="platform-demo-titulo">
         <Reveal className="section-heading centered platform-heading">
-          <span className="kicker">VANT AI EM AÇÃO</span>
+          <span className="kicker">IA da VANT EM AÇÃO</span>
           <h3 id="platform-demo-titulo">Peça o resultado. Receba o trabalho estruturado.</h3>
           <p>A VANT configura a IA para apoiar a pesquisa e a análise comercial; a equipe revisa as recomendações e executa os próximos passos.</p>
         </Reveal>
@@ -181,11 +181,11 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
           </ul>
           <p><strong>Próxima ação sugerida:</strong> iniciar contato com as empresas de maior aderência e acompanhar as respostas pelo CRM.</p>
           <p><small>Demonstração ilustrativa. Quantidades e resultados apresentados não representam dados de clientes ou resultados reais.</small></p>
-          <div className="button-row"><a className="button button-ghost" href="#platform-modulos">Ver como a VANT AI funciona</a></div>
+          <div className="button-row"><a className="button button-ghost" href="#platform-modulos">Ver como a IA da VANT funciona</a></div>
         </Reveal>
         <Reveal className="platform-interface">
           <div className="platform-interface-bar"><span /><span /><span /><strong>VANT PLATFORM</strong><small>INTERFACE DEMONSTRATIVA</small></div>
-          <img src="/images/vant-platform-dashboard.jpg" alt="Dashboard da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
+          <img src="/images/vant-platform-dashboard.jpg" alt="Painel da VANT Platform com visão de operação comercial, pipeline e recomendações de inteligência artificial" loading="lazy" decoding="async" />
         </Reveal>
       </section>
 
@@ -269,7 +269,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
       </section>
 
       <section id="platform-faq" className="platform-subsection" aria-labelledby="platform-faq-titulo">
-        <Reveal className="section-heading centered platform-heading"><span className="kicker">FAQ E PRÓXIMO PASSO</span><h3 id="platform-faq-titulo">Antes de conectar sua operação, esclareça o essencial.</h3></Reveal>
+        <Reveal className="section-heading centered platform-heading"><span className="kicker">Perguntas frequentes E PRÓXIMO PASSO</span><h3 id="platform-faq-titulo">Antes de conectar sua operação, esclareça o essencial.</h3></Reveal>
         <div className="platform-faq-list">
           {faqs.map(([question, answer], index) => <details key={question}><summary><span>0{index + 1}</span>{question}<i aria-hidden="true">+</i></summary><p>{answer}</p></details>)}
         </div>

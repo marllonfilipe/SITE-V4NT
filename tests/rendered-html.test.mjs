@@ -55,12 +55,12 @@ test("renders the six approved modules inside the Platform area", async () => {
   const html = await (await render()).text();
   const modules = html.match(/<section id="platform-modulos"[\s\S]*?<\/section>/)?.[0];
   assert.ok(modules);
-  for (const title of ["CRM &amp; Pipeline", "WhatsApp Relationship Inbox", "Lead Intelligence", "AI Agents", "Revenue Intelligence", "Automation Engine"]) {
+  for (const title of ["CRM e funil comercial", "Central de relacionamento pelo WhatsApp", "Inteligência de oportunidades", "Agentes de IA", "Inteligência de Receita", "Motor de Automação"]) {
     assert.ok(modules.includes("<h4>" + title + "</h4>"));
   }
   assert.equal(modules.split("Exemplo ilustrativo:").length - 1, 6);
   assert.equal(modules.split('class="module-demo ').length - 1, 6);
-  for (const label of ["pipeline comercial", "caixa de relacionamento", "inteligência de leads", "painel de agentes", "inteligência de receita", "fluxo de automação comercial"]) {
+  for (const label of ["funil comercial", "caixa de relacionamento", "inteligência de oportunidades", "painel de agentes", "inteligência de receita", "fluxo de automação comercial"]) {
     assert.match(modules, new RegExp(`aria-label="[^"]*${label}`, "i"));
   }
 });
@@ -73,7 +73,7 @@ test("renders Platform sections 07 to 09 with plans, FAQ and final action", asyn
   assert.ok(audience >= 0 && plans > audience && faq > plans);
 
   const plansSection = html.slice(plans, faq);
-  for (const plan of ["Essencial", "Growth", "Intelligence", "Sob medida"]) {
+  for (const plan of ["Essencial", "Crescimento", "Inteligência", "Sob medida"]) {
     assert.ok(plansSection.includes(`<h4>${plan}</h4>`));
   }
   assert.equal(plansSection.split("Solicitar diagnóstico").length - 1, 4);

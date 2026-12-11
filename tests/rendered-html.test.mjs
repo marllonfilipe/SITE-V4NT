@@ -84,14 +84,13 @@ test("renders Platform sections 07 to 09 with plans, FAQ and final action", asyn
   assert.match(faqSection, /href="#diagnostico">Diagnosticar minha operação/);
 });
 
-test("keeps the approved Arrancada and Engrenagem source copy", async () => {
+test("presents Mini Experts as the last two independent solution products", async () => {
   const html = await (await render()).text();
-  assert.match(html, /<h3>Arrancada<\/h3>/);
-  assert.match(html, /pesquisa de contas e abordagens personalizadas, posts de LinkedIn e propostas prontas depois da call/);
-  assert.match(html, /Rotinas de prospecção, LinkedIn e propostas rodando com IA no dia a dia do time/);
-  assert.match(html, /Quero%20conhecer%20a%20Arrancada/);
-  assert.match(html, /<h3>Engrenagem<\/h3>/);
-  assert.match(html, /Conecta e-mail, WhatsApp, CRM e LinkedIn em fluxos automáticos/);
-  assert.match(html, /Fluxos conectados da prospecção ao fechamento, com menos dependência de trabalho manual/);
-  assert.match(html, /Quero%20conhecer%20a%20Engrenagem/);
+  assert.match(html, /<h3>Mini Expert de Inteligência Comercial<\/h3>/);
+  assert.match(html, /pesquisas de empresas, qualificação de oportunidades, preparação de abordagens e atividades de prospecção/);
+  assert.match(html, /Mais orientação e inteligência aplicada às atividades de prospecção e desenvolvimento comercial/);
+  assert.match(html, /<h3>Mini Expert de IA e Automação<\/h3>/);
+  assert.match(html, /identificação de oportunidades de automação, estruturar processos e apoiar a aplicação de IA/);
+  assert.match(html, /Mais clareza para aplicar IA, organizar processos e identificar possibilidades de automação/);
+  assert.equal((html.match(/href="https:\/\/v4nnt\.netlify\.app\/marketplace"/g) || []).length >= 2, true);
 });

@@ -24,9 +24,11 @@
 
 .academy-access-actions .button {
   min-height: 42px;
+  flex: 0 0 auto;
   padding: 0 .9rem;
   color: #fff;
   font-size: .8rem;
+  white-space: nowrap;
 }
 
 .academy-access-actions .button-ghost {
@@ -208,6 +210,138 @@
 
 .academy-page .academy-heading > p {
   margin: 0;
+}
+
+.academy-mini-intro,
+.academy-experts,
+.academy-how {
+  padding-block: clamp(4.75rem, 8vw, 7rem);
+}
+
+.academy-mini-benefits,
+.academy-expert-grid,
+.academy-how-grid {
+  display: grid;
+  gap: .85rem;
+  max-width: 70rem;
+}
+
+.academy-mini-benefits,
+.academy-how-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.academy-mini-benefits > div,
+.academy-expert-card,
+.academy-how-grid > article {
+  min-width: 0;
+  padding: clamp(1.15rem, 2.3vw, 1.65rem);
+  border: 1px solid #dedfe2;
+  background: rgba(255, 255, 255, .72);
+}
+
+.academy-mini-benefits > div > span,
+.academy-how-grid > article > span {
+  display: block;
+  margin-bottom: 1.35rem;
+  color: #bd5600;
+  font-size: .74rem;
+  font-weight: 800;
+}
+
+.academy-mini-benefits strong,
+.academy-how-grid h3 {
+  display: block;
+  margin: 0 0 .55rem;
+  color: #17191c;
+  font-size: 1rem;
+}
+
+.academy-mini-benefits p,
+.academy-how-grid p {
+  margin: 0;
+  color: #626870;
+  font-size: .86rem;
+  line-height: 1.6;
+}
+
+.academy-marketplace-cta {
+  margin-top: 1.4rem;
+}
+
+.academy-expert-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.academy-expert-card {
+  border-color: var(--line);
+  background: linear-gradient(145deg, #17191d, #101114);
+}
+
+.academy-expert-card > span {
+  color: #ff9a43;
+  font-size: .67rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.academy-expert-card h3 {
+  margin: .8rem 0 .55rem;
+  color: #fff;
+  font-size: clamp(1.12rem, 2vw, 1.35rem);
+}
+
+.academy-expert-card p {
+  margin: 0 0 1rem;
+  color: #b5bac2;
+  font-size: .88rem;
+  line-height: 1.6;
+}
+
+.academy-expert-card small {
+  display: block;
+  padding-top: .8rem;
+  border-top: 1px solid var(--line);
+  color: #d6d8dc;
+  font-size: .74rem;
+  line-height: 1.45;
+}
+
+.academy-expert-link {
+  display: inline-flex;
+  gap: .5rem;
+  margin-top: 1.3rem;
+  color: #fff;
+  font-size: .86rem;
+  font-weight: 750;
+}
+
+.academy-expert-link span {
+  color: var(--orange);
+}
+
+.academy-how-grid > article {
+  background: #fff;
+}
+
+.academy-how-note {
+  max-width: 70rem;
+  margin: 1rem 0 0;
+  padding: 1rem 1.1rem;
+  border-left: 2px solid #d96800;
+  background: #f2f2f3;
+  color: #50565e;
+  font-size: .84rem;
+  line-height: 1.6;
+}
+
+.solution-card-expert {
+  background: linear-gradient(160deg, #171511, #101114);
+  box-shadow: inset 0 2px rgba(255, 154, 67, .8);
+}
+
+.solution-card-expert .solution-top span {
+  color: #ff9a43;
 }
 
 .academy-category-grid,
@@ -401,12 +535,21 @@
   .academy-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .academy-mini-benefits,
+  .academy-how-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 680px) {
   .academy-scene {
     --academy-photo-width: 76%;
     padding-block: clamp(7.25rem, 29vw, 10.5rem) 4rem;
+  }
+
+  .mobile-sticky-cta.academy-sticky-actions {
+    display: none;
   }
 
   .academy-hero {
@@ -427,7 +570,10 @@
   }
 
   .academy-product-card,
-  .academy-testimonial-grid {
+  .academy-testimonial-grid,
+  .academy-expert-grid,
+  .academy-mini-benefits,
+  .academy-how-grid {
     grid-template-columns: 1fr;
   }
 

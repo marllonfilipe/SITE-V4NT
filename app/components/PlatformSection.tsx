@@ -125,8 +125,8 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
       <Reveal className="section-heading centered platform-heading">
         <span className="kicker">VANT PLATFORM</span>
         <h2>Pare de perder leads entre planilhas, CRM e <span>WhatsApp.</span></h2>
-        <p>Sua operação comercial precisa saber quem abordar, qual oportunidade priorizar e quando agir.</p>
-        <p>A VANT Platform conecta CRM, WhatsApp, inteligência artificial e automações para centralizar conversas, recuperar oportunidades e dar clareza ao próximo passo comercial.</p>
+        <p>Líderes e equipes precisam saber quem abordar, qual oportunidade priorizar e o que fazer em seguida.</p>
+        <p>A VANT implementa a Platform de acordo com o processo da empresa, conecta CRM, WhatsApp, inteligência artificial e automações e orienta a equipe para operar os fluxos com contexto e controle.</p>
         <p><strong>Conversas centralizadas. Resumos com IA. Oportunidades sob controle.</strong></p>
         <div className="button-row"><a className="button" href="#platform-modulos">Conhecer a plataforma</a><a className="button button-ghost" href="#platform-demo">Ver demonstração</a></div>
         <p><small>CRM + WhatsApp Relationship Inbox + Revenue Intelligence + AI Agents + Automation Engine.</small></p>
@@ -157,7 +157,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
           ))}
         </ul>
         <Reveal className="section-heading centered platform-heading">
-          <p><strong>A VANT conecta as informações da operação para transformar esses problemas em ações concretas.</strong></p>
+          <p><strong>A VANT organiza os dados e implementa os próximos passos dentro da rotina da equipe.</strong></p>
         </Reveal>
       </section>
 
@@ -165,7 +165,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
         <Reveal className="section-heading centered platform-heading">
           <span className="kicker">VANT AI EM AÇÃO</span>
           <h3 id="platform-demo-titulo">Peça o resultado. Receba o trabalho estruturado.</h3>
-          <p>A VANT AI transforma uma solicitação comercial em pesquisa, análise e próximos passos.</p>
+          <p>A VANT configura a IA para apoiar a pesquisa e a análise comercial; a equipe revisa as recomendações e executa os próximos passos.</p>
         </Reveal>
         <Reveal className="platform-capability">
           <p><strong>Exemplo de solicitação:</strong></p>
@@ -192,7 +192,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
       <section id="platform-modulos" aria-labelledby="platform-modulos-titulo">
         <Reveal className="section-heading centered platform-heading">
           <h3 id="platform-modulos-titulo">Tudo conectado. Cada módulo resolve uma parte da operação.</h3>
-          <p>Explore os recursos da VANT Platform e veja como eles trabalham juntos.</p>
+          <p>A VANT configura os módulos para o processo da empresa e prepara o time para usá-los no trabalho diário.</p>
         </Reveal>
         <div className="platform-capabilities">
           {modules.map(({ title, headline, description, features, demo, demoKind }, index) => (
@@ -218,9 +218,9 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
           <ol>
             {["Identificar", "Qualificar", "Priorizar", "Executar", "Acompanhar", "Evoluir"].map(step => <li key={step}>{step}</li>)}
           </ol>
-          <p>Uma oportunidade identificada pode ser qualificada pela IA, registrada no CRM, direcionada ao vendedor e acompanhada por alertas e automações.</p>
+          <p>Na implementação, uma oportunidade pode ser qualificada com apoio da IA, registrada no CRM, direcionada à pessoa responsável e acompanhada por alertas e automações.</p>
           <p>O gestor acompanha o que está acontecendo. O time sabe o que fazer. A operação evolui com mais contexto.</p>
-          <p><strong>Não é apenas um CRM com inteligência artificial. É uma plataforma que conecta inteligência comercial e execução.</strong></p>
+          <p><strong>A plataforma organiza o fluxo. A equipe, capacitada pela implementação e pela VANT Academy, usa o contexto para executar e melhorar o processo.</strong></p>
         </Reveal>
       </section>
 
@@ -256,7 +256,7 @@ export function PlatformSection({ hidden = false }: { hidden?: boolean }) {
         <Reveal className="section-heading centered platform-heading">
           <span className="kicker">PLANOS E INVESTIMENTO</span>
           <h3 id="platform-planos-titulo">Comece pelo que mais limita sua operação hoje.</h3>
-          <p>Os módulos podem ser combinados de acordo com o estágio, o tamanho do time e as integrações necessárias.</p>
+          <p>A VANT recomenda e implementa os módulos conforme as prioridades da empresa, as ferramentas existentes e a rotina que a equipe precisa operar.</p>
         </Reveal>
         <div className="platform-plans-grid">
           {plans.map(plan => <Reveal className={`platform-plan ${plan.featured ? "is-featured" : ""}`} key={plan.name}>

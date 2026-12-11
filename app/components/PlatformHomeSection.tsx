@@ -12,7 +12,7 @@ export function PlatformHomeSection() {
       <Reveal className="section-heading centered platform-heading">
         <span className="kicker">VANT PLATFORM</span>
         <h2>Inteligência comercial que transforma dados em decisões e decisões em <span>execução.</span></h2>
-        <p>A VANT Platform conecta Revenue Intelligence, AI Agents e Automation Engine para interpretar a operação comercial, identificar oportunidades e apoiar a execução dos próximos passos.</p>
+        <p>A VANT implementa inteligência e automação na operação comercial e prepara o time para usar essas ferramentas no trabalho diário. A VANT Academy amplia as competências de líderes e equipes para sustentar o processo com autonomia.</p>
       </Reveal>
 
       <Reveal className="platform-interface">

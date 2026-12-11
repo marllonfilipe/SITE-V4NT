@@ -19,8 +19,8 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://v4nt.com.br"),
   title: "VANT | Growth Tech para Operações Comerciais",
   applicationName: "VANT",
-  description: "Estratégia, aquisição, processo, CRM, automação e IA conectados em uma operação comercial mais previsível.",
-  openGraph: { title: "VANT | Operações comerciais que funcionam", description: "Transformamos operações fragmentadas em sistemas de crescimento mais previsíveis.", type: "website", locale: "pt_BR" },
+  description: "A VANT implementa processos e tecnologia e capacita líderes e equipes para operar melhor e evoluir operações comerciais B2B.",
+  openGraph: { title: "VANT | Implementação e capacitação comercial para empresas", description: "Implementamos processos e tecnologia e preparamos equipes para operar com método, dados e autonomia.", type: "website", locale: "pt_BR" },
   icons: { icon: "/images/vant-favicon.png", shortcut: "/images/vant-favicon.png", apple: "/images/vant-favicon.png" },
   manifest: "/manifest.webmanifest",
 };

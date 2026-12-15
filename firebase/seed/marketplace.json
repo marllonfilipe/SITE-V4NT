@@ -16,9 +16,15 @@
     { "id": "order-bump", "title": "Pacote de templates comerciais", "priceCents": 9700, "active": true }
   ],
   "subscriptionPlans": [
-    { "id": "start", "name": "VANT Pass Start", "price": 49, "courseIds": ["2", "3", "7"], "liveCredits": 0, "description": "Fundamentos para organizar processo, CRM e prospecção.", "active": true },
-    { "id": "pro", "name": "VANT Pass Pro", "price": 99, "courseIds": ["1", "2", "3", "4", "5", "7"], "liveCredits": 1, "description": "Operação completa, Mentor IA e um encontro ao vivo por mês.", "active": true },
-    { "id": "business", "name": "VANT Pass Business", "price": 199, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 2, "description": "Catálogo completo e dois encontros ao vivo por mês.", "active": true }
+    { "id": "essential", "name": "VANT Academy Essential", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Fundamentos comerciais para profissionais e empresas.", "active": true },
+    { "id": "professional", "name": "VANT Academy Professional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Mais capacidade de execução comercial.", "active": true },
+    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Gestão e estruturação comercial para organizações.", "active": true },
+    { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Capacitação com acompanhamento especializado.", "active": true }
+  ],
+  "miniExpertPlans": [
+    { "id": "start", "name": "VANT Mini Experts Start", "price": 297, "expertLimit": 1, "sharedUsers": false, "description": "Acompanhamento inteligente vinculado a um curso.", "active": true },
+    { "id": "pro", "name": "VANT Mini Experts Pro", "price": 497, "expertLimit": 3, "sharedUsers": false, "description": "Diferentes competências comerciais em uma assinatura.", "active": true },
+    { "id": "business", "name": "VANT Mini Experts Business", "price": 897, "expertLimit": 7, "sharedUsers": true, "description": "Acompanhamento ampliado para profissionais e equipes.", "active": true }
   ],
   "miniExperts": [
     {

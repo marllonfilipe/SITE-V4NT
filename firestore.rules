@@ -169,6 +169,11 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    match /miniExpertPlans/{planId} {
+      allow read: if resource.data.active == true || admin();
+      allow write: if admin();
+    }
+
     match /subscriptionIndex/{subscriptionId} {
       allow read, write: if false;
     }

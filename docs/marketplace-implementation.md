@@ -43,9 +43,9 @@ O modo `local` permanece como avaliação isolada e sem cobrança. O modo `fireb
 - e-mail via Resend e WhatsApp via Meta Cloud API estão implementados com retentativa limitada;
 - WhatsApp exige consentimento e telefone válido; credenciais, remetente, template e domínio ainda precisam ser ativados fora do repositório.
 
-## Evolução — VANT Pass e mentoria ao vivo
+## Evolução — assinaturas VANT Academy e mentoria ao vivo
 
-- nova aba premium de assinaturas com planos Start, Pro e Business, prévia e biblioteca de cursos liberada conforme o plano;
+- aba premium de assinaturas com planos oficiais Essential, Professional, Corporate e Elite, com cobrança por usuário/mês e biblioteca comercial;
 - administrador pode incluir ou remover cursos de cada plano; a seleção pública e o backend de cobrança leem a mesma configuração autoritativa;
 - acesso a curso e arquivo protegido por compra individual ou assinatura ativa, tanto no Firestore quanto no Storage;
 - cobrança recorrente nativa e incorporada com Mercado Pago, sem Checkout Pro e sem redirecionamento;
@@ -71,9 +71,21 @@ O modo `local` permanece como avaliação isolada e sem cobrança. O modo `fireb
 - seed com Pipeline Strategist, Outbound Copilot e CRM Architect, cada um ligado a uma mentoria do catálogo;
 - layout refinado com a mesma linguagem visual do Marketplace, hierarquia uniforme e validação sem estouro horizontal entre 320 e 1920 px.
 
+## Evolução — posicionamento e planos oficiais
+
+- a Academy foi posicionada como plataforma de desenvolvimento comercial para profissionais e empresas, focada em competências de vendas e marketing por meio de cursos, trilhas e inteligência artificial;
+- a página existente foi preservada e recebeu a seção de planos Academy depois das áreas de capacitação e a seção de planos Mini Experts depois dos especialistas por jornada;
+- planos Academy oficiais: Essential `R$ 229`, Professional `R$ 329`, Corporate `R$ 449` e Elite `R$ 699`, todos por usuário/mês;
+- planos Mini Experts oficiais: Start `R$ 297`, Pro `R$ 497` e Business `R$ 897` por mês;
+- Professional é apresentado como recomendado e Elite como premium, mantendo a hierarquia visual VANT;
+- os CTAs da Academy abrem `marketplace.html#assinaturas`; os CTAs de Mini Experts abrem `marketplace.html#mini-experts` e direcionam ao catálogo existente;
+- frontend, preço autoritativo das assinaturas Academy, seed, adaptador local e administração usam os mesmos quatro identificadores oficiais;
+- o seed também registra os três pacotes Mini Experts para ativação futura no Firebase;
+- scripts estáticos do Marketplace receberam versionamento de URL para impedir que arquivos antigos em cache quebrem login ou navegação após uma publicação.
+
 ## Evidências de validação
 
-- `npm test`: 18/18 testes após build completo, incluindo contratos de Mini Experts, inteligência aprovada, rotas, segurança e integração do Marketplace;
+- `npm test`: 19/19 testes após build completo, incluindo planos oficiais, ordem das seções, Mini Experts, inteligência aprovada, rotas, segurança e integração do Marketplace;
 - `functions/npm test`: 7/7 testes de preço autoritativo, App Check, rate limit, idempotência, webhook, ciclo de assinatura, Mini Experts e não persistência de dados de cartão;
 - `npm run build:static`: exportação estática concluída e rotas públicas pré-renderizadas;
 - `npm run lint`: zero erros; 15 avisos preexistentes de imagens permanecem fora do escopo Marketplace;
@@ -84,12 +96,15 @@ O modo `local` permanece como avaliação isolada e sem cobrança. O modo `fireb
 - navegador: assinatura Pro liberou seis mentorias; chat humano, agendamento, consumo de crédito e persistência após recarga foram exercitados sem duplicar dados;
 - navegador: o modo seguro mostrou checkout incorporado, resumo, preço server-side e aviso de Public Key ausente sem simular provedor.
 - navegador: catálogo, detalhe e checkout de Mini Expert foram exercitados em 320, 360, 480, 760, 1024, 1366 e 1920 px, sem estouro horizontal; console recarregado sem novas falhas.
+- navegador: a página da Academy exibiu a nova copy, os quatro planos e os três pacotes na ordem prevista; o login local abriu `#assinaturas` e os CTAs de pacotes abriram o catálogo de Mini Experts.
 
 O audit completo do repositório ainda aponta avisos na ferramenta compartilhada de desenvolvimento Vinext/RSC. Ela não é publicada no export estático e a auditoria de produção está limpa. A atualização dessa ferramenta foi mantida fora deste trabalho para não alterar a VANT Platform nem a tarefa anterior.
 
 ## Pendências externas honestas
 
 Para cobrar e enviar mensagens de verdade ainda são indispensáveis: projetos Firebase, domínio definitivo, Public Key/Access Token/Webhook Secret do Mercado Pago, site key do App Check, conta Google habilitada, domínio/remetente Resend, credenciais/template Meta e homologação de compra e assinatura com contas de teste. O seed de Mini Experts, as regras e as funções também precisam ser publicados no projeto Firebase correto. Materiais enviados são protegidos e catalogados, mas sua extração automática para a base aprovada ainda não existe; a aprovação do conhecimento permanece manual. Também é necessário definir a operação da equipe que responderá conversas, confirmará horários e tratará renovação, cancelamento e inadimplência. O roteiro completo está em `docs/production-activation.md`.
+
+A assinatura recorrente dos pacotes Start, Pro e Business de Mini Experts ainda não foi conectada ao provedor. Para não simular uma contratação inexistente, os CTAs levam ao catálogo para escolha dos especialistas; o backend atual continua cobrando apenas Mini Expert individual ou pacote de mentoria + especialista. A ativação dos pacotes mensais exige definir seleção, troca, limites de uso, usuários autorizados, direitos do Elite e ciclo de renovação no backend.
 
 Sem essas credenciais não há cobrança real, login Google real, envio real ou homologação. O código fica preparado; a ativação depende das contas externas do proprietário.
 

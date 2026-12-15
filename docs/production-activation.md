@@ -41,4 +41,11 @@ Comunicação:
 5. Confirme que aluno sem direito não lê chat, progresso, materiais, treinamento, rascunho ou versões; confirme que o administrador consegue publicar e restaurar uma versão.
 6. Faça revisão humana do conhecimento consolidado antes de cada publicação. O sistema não extrai nem aprova automaticamente o conteúdo dos arquivos enviados.
 
+## Planos comerciais oficiais
+
+- Academy por usuário/mês: Essential `R$ 229`, Professional `R$ 329`, Corporate `R$ 449` e Elite `R$ 699`;
+- Mini Experts por pacote/mês: Start `R$ 297` para 1 especialista, Pro `R$ 497` para até 3 e Business `R$ 897` para até 7;
+- antes do seed em produção, remover ou migrar documentos antigos de planos somente após confirmar que não há assinaturas ativas ligadas aos identificadores anteriores;
+- antes de vender os pacotes mensais de Mini Experts, implementar e homologar no backend a seleção e troca de especialistas, limites, usuários autorizados, direitos incluídos no Elite, renovação, cancelamento e webhooks. A interface atual não simula essa cobrança.
+
 Sem esses valores e uma conta externa autorizada, o repositório está preparado, mas não pode realizar cobrança real ou homologação verdadeira.

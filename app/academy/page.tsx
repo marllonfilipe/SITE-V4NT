@@ -4,8 +4,8 @@ import { Footer } from "../components/Footer";
 import { Header } from "../components/Header";
 
 export const metadata: Metadata = {
-  title: "VANT Academy | Capacitação comercial para líderes e equipes",
-  description: "Mentorias e treinamentos práticos para capacitar líderes e equipes a aplicar métodos, processos e tecnologia na operação da empresa.",
+  title: "VANT Academy | Desenvolvimento comercial para profissionais e empresas",
+  description: "Plataforma de desenvolvimento comercial para profissionais e empresas com cursos, trilhas de aprendizagem e inteligência artificial.",
   alternates: { canonical: "/academy" },
 };
 

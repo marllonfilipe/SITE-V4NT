@@ -30,6 +30,10 @@ for (const item of seed.subscriptionPlans || []) {
   const { id, ...data } = item;
   batch.set(db.doc(`subscriptionPlans/${id}`), { ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 }
+for (const item of seed.miniExpertPlans || []) {
+  const { id, ...data } = item;
+  batch.set(db.doc(`miniExpertPlans/${id}`), { ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+}
 for (const item of seed.miniExperts || []) {
   const { id, ...draft } = item, versionId = "seed-v1";
   batch.set(db.doc(`miniExperts/${id}`), {
@@ -43,4 +47,4 @@ for (const item of seed.miniExperts || []) {
 }
 
 await batch.commit();
-console.log(`Marketplace VANT carregado em ${projectId}: ${seed.catalog.length} mentorias, ${(seed.subscriptionPlans || []).length} planos e ${(seed.miniExperts || []).length} Mini Experts.`);
+console.log(`Marketplace VANT carregado em ${projectId}: ${seed.catalog.length} mentorias, ${(seed.subscriptionPlans || []).length} planos Academy, ${(seed.miniExpertPlans || []).length} planos Mini Experts e ${(seed.miniExperts || []).length} Mini Experts.`);

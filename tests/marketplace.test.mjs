@@ -37,7 +37,8 @@ test("keeps every marketplace script syntactically valid", async () => {
   const html = await source();
   assert.doesNotMatch(html, /<script>/);
   for (const file of marketplaceModules) {
-    assert.match(html, new RegExp(`src="/${file}"`));
+    const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(html, new RegExp(`src="/${escaped}(?:\\?[^"]*)?"`));
   }
 
   const adapter = await readFile(dataAdapterPath, "utf8");
@@ -272,8 +273,8 @@ test("adds subscription libraries and protected mentor conversations", async () 
   for (const contract of [
     "Assinaturas",
     "Mentor ao vivo",
-    "VANT PASS",
-    "Conhecimento para transformar sua operação",
+    "VANT ACADEMY",
+    "Desenvolvimento comercial para evoluir na prática",
     "Cursos incluídos neste plano",
     "Nova conversa",
     "Mentor humano",
@@ -287,7 +288,10 @@ test("adds subscription libraries and protected mentor conversations", async () 
   assert.match(adapter, /cancelSubscription/);
   assert.match(adapter, /loadSubscriptionPlans/);
   assert.match(adapter, /messages: \[\], requests: \[\]/);
-  assert.deepEqual(seed.subscriptionPlans.map((plan) => plan.id), ["start", "pro", "business"]);
+  assert.deepEqual(seed.subscriptionPlans.map((plan) => plan.id), ["essential", "professional", "corporate", "elite"]);
+  assert.deepEqual(seed.subscriptionPlans.map((plan) => plan.price), [229, 329, 449, 699]);
+  assert.deepEqual(seed.miniExpertPlans.map((plan) => plan.id), ["start", "pro", "business"]);
+  assert.deepEqual(seed.miniExpertPlans.map((plan) => plan.price), [297, 497, 897]);
   const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
   assert.match(firestore, /expiresAt > request\.time/);
@@ -304,6 +308,24 @@ test("Academy product links into a real Marketplace detail route", async () => {
   assert.match(paths, /academyEntry = "\/marketplace\.html"/);
   assert.match(component, /academyEntry}#mentoria=1/);
   assert.match(await appSource(), /#mentoria=\(\\d\+\)/);
+});
+
+test("publishes the official Academy and Mini Experts commercial sections", async () => {
+  const component = await readFile(new URL("../app/components/AcademyLanding.tsx", import.meta.url), "utf8");
+  const marketplace = await appSource();
+  const academyPlans = component.indexOf('id="academy-planos"');
+  const miniIntro = component.indexOf('id="academy-mini-experts"');
+  const experts = component.indexOf('id="academy-especialistas"');
+  const miniPlans = component.indexOf('id="academy-planos-mini-experts"');
+  const learning = component.indexOf('id="academy-como-funciona"');
+
+  assert.ok(academyPlans >= 0 && miniIntro > academyPlans && experts > miniIntro && miniPlans > experts && learning > miniPlans);
+  for (const contract of ["229", "329", "449", "699", "297", "497", "897", "plataforma de desenvolvimento comercial para profissionais e empresas", "Podem ser contratados individualmente ou por meio de pacotes", "Cada curso pode contar com seu próprio", "Não são agentes autônomos", "Desenvolva competências. Aprofunde conhecimentos."]) {
+    assert.ok(component.includes(contract), `missing Academy commercial contract: ${contract}`);
+  }
+  for (const contract of ["essential", "professional", "corporate", "elite", "mini-start", "mini-pro", "mini-business", "por usuário/mês"]) {
+    assert.ok(marketplace.includes(contract), `missing Marketplace plan contract: ${contract}`);
+  }
 });
 
 test("ships Mini Experts with secure products, versioning and isolated student chats", async () => {

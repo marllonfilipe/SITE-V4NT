@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Mentorias e formações práticas da VANT Academy para desenvolver competências comerciais e aplicá-las na operação da empresa.">
-<title>VANT Academy | Capacitação comercial para equipes</title>
+<meta name="description" content="Plataforma de desenvolvimento comercial para profissionais e empresas com cursos, trilhas de aprendizagem e inteligência artificial.">
+<title>VANT Academy | Desenvolvimento comercial para profissionais e empresas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="/marketplace-runtime-config.js"></script>
-<script src="/vant-intelligence.js"></script>
-<script src="/marketplace-firebase-adapter.js"></script>
-<script src="/marketplace-data.js"></script>
-<script src="/marketplace-payment.js"></script>
+<script src="/marketplace-runtime-config.js?v=20261215"></script>
+<script src="/vant-intelligence.js?v=20261215"></script>
+<script src="/marketplace-firebase-adapter.js?v=20261215"></script>
+<script src="/marketplace-data.js?v=20261215"></script>
+<script src="/marketplace-payment.js?v=20261215"></script>
 <style>
 :root{--carbon:#090A0C;--graphite:#17191D;--cloud:#F7F8FA;--steel:#9EA4AD;--amber:#FFB000;--orange:#FF7A00;--flame:#FF5A00;--grad:linear-gradient(135deg,#FFB000,#FF5A00);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px);color-scheme:dark}
@@ -297,6 +297,9 @@ body[data-v=experts]{--expert-panel:#15171b;--expert-panel-2:#101216;--expert-li
 @media(max-width:360px){header>nav{max-width:50vw}.expert-hero{border-radius:18px}.expert-hero h1{font-size:30px}.expert-card{border-radius:17px}.expert-card h2{font-size:25px}.expert-message{display:block}.expert-message>span{margin-bottom:8px}.expert-compose{padding-left:10px}.expert-compose textarea{font-size:14px}.sub-copy h1{font-size:34px}.ai-context{display:grid}.support-locked h1{font-size:29px}}
 @media(max-width:760px){.expert-section-head{align-items:flex-start;flex-direction:column;gap:9px;margin-top:32px}.expert-section-head p{text-align:left}.expert-studio-hero{align-items:flex-start;flex-direction:column;padding:22px}.expert-studio-hero .btns{width:100%}.expert-studio-hero .btns .btn{flex:1}.expert-studio-tabs{top:68px}.expert-card-meta span{font-size:13px}.expert-card>p{font-size:15px}}
 @media(max-width:480px){.expert-section-head h2{font-size:27px}.expert-section-head span,.expert-studio-hero>div>span{font-size:12px}.expert-studio-hero{margin-inline:-1vw;border-radius:16px}.expert-card strong{width:100%;box-sizing:border-box}.expert-detail dt{font-size:11px}.expert-detail-copy>p,.expert-detail dd{font-size:15px}}
+.subscription-section-head{max-width:760px;margin:42px 0 22px}.subscription-section-head>span{color:var(--amber);font-size:12px;font-weight:800;letter-spacing:.12em}.subscription-section-head h2{margin:8px 0 9px;font-size:clamp(28px,4vw,42px);letter-spacing:-.04em}.subscription-section-head p{margin:0;color:var(--steel);line-height:1.6}.academy-sub-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.academy-sub-grid .sub-card{padding:22px}.academy-sub-grid .sub-card-top{min-height:88px}.academy-sub-grid .sub-card ul{font-size:13px}.sub-card.premium{border-color:rgba(255,176,0,.55);background:radial-gradient(circle at 100% 0,rgba(255,176,0,.15),transparent 42%),linear-gradient(165deg,#1d1e22,#0e0f12)}.sub-card.premium .sub-plan-icon{background:linear-gradient(135deg,#ffd36a,#ff7a00)}.expert-plans-block{margin-top:64px;padding-top:14px;border-top:1px solid #292c32}.mini-sub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.expert-plan-card{background:radial-gradient(circle at 100% 0,rgba(255,122,0,.1),transparent 40%),linear-gradient(165deg,#191b20,#111317)}.expert-plan-limit{display:block;margin:-2px 0 14px;color:var(--amber);font-size:14px}.expert-plans-note{margin:16px 0 0;padding:15px 17px;border-left:2px solid var(--orange);background:#17191d;color:var(--steel);font-size:13px;line-height:1.6}.sub-visual small{max-width:15ch;margin:auto;letter-spacing:.22em}.academy-sub-grid .plan-course-strip{margin-top:auto}
+@media(max-width:1100px){.academy-sub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.academy-sub-grid,.mini-sub-grid{grid-template-columns:1fr}.subscription-section-head{margin-top:34px}.academy-sub-grid .sub-card-top{min-height:0}}
 </style>
 </head>
 <body class="auth" data-page="home">
@@ -311,7 +314,7 @@ body[data-v=experts]{--expert-panel:#15171b;--expert-panel-2:#101216;--expert-li
 
 <section class="hero" id="hero"></section>
 <main id="main"></main>
-<footer><span class="status-pill">VANT ACADEMY</span> Capacitação prática para líderes e equipes operarem melhor os processos comerciais da empresa.</footer>
+<footer><span class="status-pill">VANT ACADEMY</span> Desenvolvimento comercial para profissionais e empresas com cursos, trilhas de aprendizagem e inteligência artificial.</footer>
 
 <div id="co"></div><div id="acc"></div><div id="adm"></div><div class="ov" id="aov" role="dialog" aria-modal="true" aria-label="Editor"></div><button id="bk" class="btn p" data-a="back">← Voltar ao painel admin</button>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Detalhes da mentoria"></div>
@@ -319,11 +322,11 @@ body[data-v=experts]{--expert-panel:#15171b;--expert-panel-2:#101216;--expert-li
 <div class="player" id="pl"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="/marketplace-catalog.js"></script>
-<script src="/marketplace-membership.js"></script>
-<script src="/marketplace-experience.js"></script>
-<script src="/marketplace-shell.js"></script>
-<script src="/marketplace-experts.js"></script>
-<script src="/marketplace-admin.js"></script>
+<script src="/marketplace-catalog.js?v=20261215"></script>
+<script src="/marketplace-membership.js?v=20261215"></script>
+<script src="/marketplace-experience.js?v=20261215"></script>
+<script src="/marketplace-shell.js?v=20261215"></script>
+<script src="/marketplace-experts.js?v=20261215"></script>
+<script src="/marketplace-admin.js?v=20261215"></script>
 </body>
 </html>

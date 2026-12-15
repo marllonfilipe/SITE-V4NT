@@ -239,9 +239,10 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
 });
 
 const SUBSCRIPTION_PLANS = {
-  start: { name: "VANT Pass Start", amount: 49, courseIds: ["2", "3", "7"], liveCredits: 0 },
-  pro: { name: "VANT Pass Pro", amount: 99, courseIds: ["1", "2", "3", "4", "5", "7"], liveCredits: 1 },
-  business: { name: "VANT Pass Business", amount: 199, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 2 },
+  essential: { name: "VANT Academy Essential", amount: 229, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 0 },
+  professional: { name: "VANT Academy Professional", amount: 329, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 0 },
+  corporate: { name: "VANT Academy Corporate", amount: 449, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 0 },
+  elite: { name: "VANT Academy Elite", amount: 699, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 1 },
 };
 
 async function getSubscriptionPlan(planId) {

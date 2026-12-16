@@ -94,3 +94,33 @@ test("presents Mini Experts as the last two independent solution products", asyn
   assert.match(html, /Mais clareza para aplicar IA, organizar processos e identificar possibilidades de automação/);
   assert.equal((html.match(/href="https:\/\/v4nnt\.netlify\.app\/marketplace"/g) || []).length >= 2, true);
 });
+
+test("preserves Academy images and visual cards while updating its copy", async () => {
+  const html = await (await render()).text();
+  const start = html.indexOf('academy-page-embedded');
+  const end = html.indexOf('<section id="platform"', start);
+  const academy = html.slice(start, end);
+
+  for (const image of [
+    "01_Hero_VANT_Academy.webp",
+    "02_LinkedIn_Revenue_Mentoring.webp",
+    "03_Vendas_e_Desenvolvimento_Comercial.webp",
+    "04_LinkedIn_e_Prospeccao_B2B.webp",
+    "05_Inteligencia_Artificial_Aplicada.webp",
+    "06_Gestao_e_Processos.webp",
+    "07_Nossa_Abordagem.webp",
+    "08_Sobre_a_VANT_Academy.webp",
+    "09_CTA_Final.webp",
+  ]) {
+    assert.ok(academy.includes(image), `missing Academy image: ${image}`);
+  }
+
+  assert.equal(academy.split('class="academy-category-card"').length - 1, 4);
+  assert.equal(academy.split('class="academy-expert-card"').length - 1, 4);
+  const miniExperts = academy.match(/<section id="academy-mini-experts"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(miniExperts);
+  assert.equal(miniExperts.split("<article").length - 1, 3);
+  assert.match(miniExperts, /Relacionados às formações/);
+  assert.match(miniExperts, /Apoio à aplicação/);
+  assert.match(miniExperts, /Contratação independente/);
+});

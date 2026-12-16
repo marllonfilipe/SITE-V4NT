@@ -387,18 +387,15 @@
   max-width: 70rem;
 }
 
-.academy-mini-benefits,
+.academy-mini-benefits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .academy-how-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.academy-mini-benefits {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.academy-mini-benefits > li,
+.academy-mini-benefits > article,
 .academy-expert-card,
 .academy-how-grid > article {
   min-width: 0;
@@ -407,7 +404,7 @@
   background: rgba(255, 255, 255, .72);
 }
 
-.academy-mini-benefits > li > span,
+.academy-mini-benefits > article > span,
 .academy-how-grid > article > span {
   display: block;
   margin-bottom: 1.35rem;
@@ -432,13 +429,13 @@
   line-height: 1.6;
 }
 
-.academy-mini-benefits > li {
+.academy-mini-benefits > article {
   display: grid;
   align-content: start;
   gap: .25rem;
 }
 
-.academy-mini-benefits > li strong {
+.academy-mini-benefits > article strong {
   line-height: 1.45;
 }
 
@@ -566,8 +563,15 @@
 .academy-category-grid,
 .academy-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: .75rem;
+}
+
+.academy-category-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.academy-steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .academy-category-grid,

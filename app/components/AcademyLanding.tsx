@@ -47,14 +47,10 @@ const academyPlans = [
   },
 ];
 
-const miniExpertBenefits = [
-  "Esclarecer dúvidas sobre o conteúdo estudado",
-  "Aprofundar conceitos e metodologias",
-  "Receber exemplos de aplicação comercial",
-  "Praticar abordagens e técnicas de negociação",
-  "Simular situações reais de vendas",
-  "Desenvolver exercícios e atividades",
-  "Aplicar o conhecimento em desafios comerciais",
+const miniExpertCards = [
+  ["01", "Relacionados às formações", "Esclareça dúvidas, aprofunde conceitos e receba exemplos ligados ao conteúdo de cada curso."],
+  ["02", "Apoio à aplicação", "Pratique abordagens, simule situações comerciais e desenvolva exercícios com orientação especializada."],
+  ["03", "Contratação independente", "Aplique o conhecimento em desafios comerciais e contrate especialistas separados da assinatura da Academy."],
 ];
 
 const miniExpertPlans = [
@@ -150,7 +146,7 @@ export function AcademyLanding({ standalone = false }: { standalone?: boolean })
 
       <section id="academy-mini-experts" className="section-light section-pad academy-mini-intro">
         <div className="container"><Reveal className="section-heading academy-heading"><span className="kicker dark">VANT MINI EXPERTS</span><h2>Cada curso pode contar com seu próprio <span>especialista inteligente.</span></h2><p>Os Mini Experts ampliam a experiência de aprendizagem da VANT Academy. Cada especialista é desenvolvido a partir do conteúdo e das metodologias de um curso específico, funcionando como um tutor inteligente para quem deseja aprofundar conhecimentos e aplicar o que aprendeu.</p><p>Podem ser contratados individualmente ou por meio de pacotes, independentemente da assinatura da Academy, respeitando as condições de cada plano.</p></Reveal>
-          <ul className="academy-mini-benefits">{miniExpertBenefits.map((benefit, index) => <li key={benefit}><span>{String(index + 1).padStart(2, "0")}</span><strong>{benefit}</strong></li>)}</ul>
+          <div className="academy-mini-benefits">{miniExpertCards.map(([number, title, text]) => <article key={number}><span>{number}</span><strong>{title}</strong><p>{text}</p></article>)}</div>
           <p className="academy-mini-note">Especialistas vinculados ao conhecimento dos cursos. <strong>Não são agentes autônomos de operação empresarial.</strong></p>
           <a className="button academy-marketplace-cta" href={`${academyEntry}#mini-experts`}>Explorar Mini Experts</a>
         </div>

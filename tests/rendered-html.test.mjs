@@ -92,7 +92,7 @@ test("presents Mini Experts as the last two independent solution products", asyn
   assert.match(html, /<h3>Mini Expert de IA e Automação<\/h3>/);
   assert.match(html, /identificação de oportunidades de automação, estruturar processos e apoiar a aplicação de IA/);
   assert.match(html, /Mais clareza para aplicar IA, organizar processos e identificar possibilidades de automação/);
-  assert.equal((html.match(/href="https:\/\/v4nnt\.netlify\.app\/marketplace"/g) || []).length >= 2, true);
+  assert.equal((html.match(/href="\/marketplace\.html"/g) || []).length >= 2, true);
 });
 
 test("preserves Academy images and visual cards while updating its copy", async () => {

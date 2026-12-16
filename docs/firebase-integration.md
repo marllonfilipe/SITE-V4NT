@@ -4,7 +4,7 @@ O Marketplace possui dois modos explícitos. `local` mantém uma avaliação iso
 
 ## Componentes entregues
 
-- `public/marketplace-firebase-adapter.js`: Firebase Auth (e-mail/senha e Google popup), Firestore, Functions e App Check.
+- `public/marketplace/integrations/firebase-adapter.js`: Firebase Auth (e-mail/senha e Google popup), Firestore, Functions e App Check.
 - `firestore.rules` e `storage.rules`: negação por padrão, isolamento por `uid`, matrícula protegida e administração por custom claim `admin`.
 - `functions/index.js`: preço recalculado no servidor, pagamento e assinatura Mercado Pago, cancelamento nativo, webhook assinado, matrícula idempotente e fila de comunicação.
 - `firebase/seed/marketplace.json` e `functions/seed.mjs`: catálogo, planos de assinatura, cupom e order bump iniciais.
@@ -30,7 +30,7 @@ Coleções principais:
 1. Crie projetos Firebase separados para desenvolvimento, homologação e produção.
 2. Ative Auth por e-mail/senha e Google; cadastre os domínios autorizados.
 3. Configure App Check com reCAPTCHA Enterprise e só então altere `appCheck.enabled` para `true`.
-4. Injete a configuração pública conforme `public/marketplace-config.example.js`; nunca publique service accounts ou access tokens.
+4. Injete a configuração pública conforme `public/marketplace/config/runtime-config.example.js`; nunca publique service accounts ou access tokens.
 5. Defina os segredos com Firebase Secret Manager, habilite os tópicos `payment`, `subscription_preapproval` e `subscription_authorized_payment`, e publique regras, índices, Functions e Hosting.
 6. Carregue o catálogo em desenvolvimento/homologação com `npm run seed` dentro de `functions`. Produção exige `--confirm-production`.
 7. Atribua a custom claim `admin` por um procedimento server-side auditado e force a renovação do token do usuário.

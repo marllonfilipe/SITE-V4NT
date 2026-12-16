@@ -5,6 +5,7 @@ import { PlatformHomeSection } from "./components/PlatformHomeSection";
 import { PlatformSection } from "./components/PlatformSection";
 import { Footer } from "./components/Footer";
 import { AcademyLanding } from "./components/AcademyLanding";
+import { academyEntry } from "./academy/paths";
 
 const Arrow = () => <span className="arrow" aria-hidden="true">→︎</span>;
 const solutions: { tag: string; name: string; text: string; outcome: string; time?: string; price?: string; link?: string; cta?: string }[] = [
@@ -12,8 +13,8 @@ const solutions: { tag: string; name: string; text: string; outcome: string; tim
   { tag: "GERAR DEMANDA", name: "Impulso Comercial no LinkedIn", text: "Estrutura e implementa posicionamento, conteúdo, prospecção e cadências.", outcome: "Frente de demanda B2B implementada e equipe preparada para executar o método.", time: "7–14 dias", price: "R$ 2.997" },
   { tag: "ORGANIZAR", name: "Estrutura Comercial", text: "Define funil comercial, etapas, critérios, cadências e responsabilidades.", outcome: "Processo comercial definido, com critérios claros e responsabilidades que a equipe consegue seguir.", time: "7–14 dias" },
   { tag: "CENTRALIZAR", name: "Centralização Comercial", text: "Implanta ou reorganiza o CRM como centro da operação.", outcome: "CRM configurado e adotado pela equipe para registrar, classificar e acompanhar oportunidades.", time: "7–14 dias" },
-  { tag: "VANT MINI EXPERT", name: "Mini Expert de Inteligência Comercial", text: "Especialista digital para apoiar pesquisas de empresas, qualificação de oportunidades, preparação de abordagens e atividades de prospecção.", outcome: "Mais orientação e inteligência aplicada às atividades de prospecção e desenvolvimento comercial.", link: "https://v4nnt.netlify.app/marketplace", cta: "Conhecer Mini Experts" },
-  { tag: "VANT MINI EXPERT", name: "Mini Expert de IA e Automação", text: "Especialista digital para orientar a identificação de oportunidades de automação, estruturar processos e apoiar a aplicação de IA nas rotinas da empresa.", outcome: "Mais clareza para aplicar IA, organizar processos e identificar possibilidades de automação na operação.", link: "https://v4nnt.netlify.app/marketplace", cta: "Conhecer Mini Experts" },
+  { tag: "VANT MINI EXPERT", name: "Mini Expert de Inteligência Comercial", text: "Especialista digital para apoiar pesquisas de empresas, qualificação de oportunidades, preparação de abordagens e atividades de prospecção.", outcome: "Mais orientação e inteligência aplicada às atividades de prospecção e desenvolvimento comercial.", link: academyEntry, cta: "Conhecer Mini Experts" },
+  { tag: "VANT MINI EXPERT", name: "Mini Expert de IA e Automação", text: "Especialista digital para orientar a identificação de oportunidades de automação, estruturar processos e apoiar a aplicação de IA nas rotinas da empresa.", outcome: "Mais clareza para aplicar IA, organizar processos e identificar possibilidades de automação na operação.", link: academyEntry, cta: "Conhecer Mini Experts" },
 ];
 const comparison: [string, boolean, boolean, boolean, boolean][] = [["Agência", true, false, false, false], ["Consultoria", true, false, false, true], ["Software", false, false, true, false], ["Capacitação", false, false, false, true], ["VANT", true, true, true, true]];
 const testimonials = [

@@ -107,6 +107,11 @@ The browser data adapter and the production Firebase handoff are described in
 [`docs/firebase-integration.md`](docs/firebase-integration.md); the repository
 contains no real Firebase project credentials or administrator fixture.
 
+The repository layout and the connection contracts between the site,
+Marketplace, Firebase and hosting providers are documented in
+[`docs/architecture.md`](docs/architecture.md). Run
+`npm run verify:homologation` before a production release.
+
 ## Hosting
 
 The public site can be deployed as a static build. Both hosting builds output

@@ -1,5 +1,5 @@
 // Copy this object into a runtime-only configuration file or inject it before
-// marketplace-data.js. Do not commit environment-specific configuration,
+// marketplace/core/data.js. Do not commit environment-specific configuration,
 // service-account credentials or administrator lists.
 window.__VANT_MARKETPLACE_CONFIG__ = {
   provider: "firebase",

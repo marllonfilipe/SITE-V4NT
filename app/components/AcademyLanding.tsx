@@ -155,7 +155,7 @@ export function AcademyLanding({ standalone = false }: { standalone?: boolean })
       <section id="academy-especialistas" className="section-dark section-pad academy-experts">
         <div className="container"><Reveal className="section-heading academy-heading"><span className="kicker">ESPECIALISTAS PARA CADA JORNADA</span><h2>Seu aprendizado ganha uma nova camada de <span>aplicação.</span></h2><p>As formações podem ser ampliadas por especialistas digitais voltados a cada área. Os nomes e associações abaixo são referências de posicionamento; a disponibilidade e o vínculo de cada produto devem corresponder ao catálogo publicado no Marketplace.</p></Reveal>
           <div className="academy-expert-grid"><article className="academy-expert-card"><span>LINKEDIN E PROSPECÇÃO B2B</span><h3>Especialista em crescimento pelo LinkedIn</h3><p>Apoio para desenvolver posicionamento, autoridade, conteúdo e prospecção de oportunidades comerciais.</p><small>Formação relacionada · LinkedIn e Prospecção B2B</small></article><article className="academy-expert-card"><span>VENDAS E DESENVOLVIMENTO</span><h3>Especialista em vendas</h3><p>Apoio em estratégias de prospecção, abordagem, negociação e conversão.</p><small>Formação relacionada · Vendas e Desenvolvimento Comercial</small></article><article className="academy-expert-card"><span>IA PARA VENDAS E MARKETING</span><h3>Especialista em produtividade comercial com IA</h3><p>Apoio para aplicar IA em pesquisa, abordagem, conteúdo, aquisição e rotinas comerciais.</p><small>Formação relacionada · Inteligência Artificial Comercial</small></article><article className="academy-expert-card"><span>GESTÃO COMERCIAL E PROCESSOS</span><h3>Especialista em gestão comercial</h3><p>Apoio à organização do funil, indicadores, processos e planejamento da operação comercial.</p><small>Formação relacionada · Gestão Comercial e Processos</small></article></div>
-          <a className="academy-expert-link" href="https://v4nnt.netlify.app/marketplace">Conhecer o catálogo do Marketplace <span aria-hidden="true">→︎</span></a>
+          <a className="academy-expert-link" href={academyEntry}>Conhecer o catálogo do Marketplace <span aria-hidden="true">→︎</span></a>
         </div>
       </section>
 
@@ -171,7 +171,7 @@ export function AcademyLanding({ standalone = false }: { standalone?: boolean })
         <div className="container"><Reveal className="section-heading academy-heading"><span className="kicker dark">APRENDIZADO + INTELIGÊNCIA</span><h2>Desenvolva competências. Aprofunde conhecimentos. <span>Aplique na prática.</span></h2><p>Combine a biblioteca comercial da Academy, o Mentor IA geral e especialistas vinculados aos cursos para avançar do aprendizado à aplicação.</p></Reveal>
           <div className="academy-how-grid">{learningSteps.map(([number, title, text]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{text}</p></article>)}</div>
           <p className="academy-how-note"><strong>Produtos independentes:</strong> os Mini Experts são comercializados separadamente de cursos e mentorias. A disponibilidade de cada especialista pode ser conferida no VANT Marketplace.</p>
-          <a className="button academy-marketplace-cta" href="https://v4nnt.netlify.app/marketplace">Explorar o Marketplace <span className="arrow" aria-hidden="true">→︎</span></a>
+          <a className="button academy-marketplace-cta" href={academyEntry}>Explorar o Marketplace <span className="arrow" aria-hidden="true">→︎</span></a>
         </div>
       </section>
 

@@ -5,20 +5,21 @@ import test from "node:test";
 import vm from "node:vm";
 
 const marketplacePath = new URL("../public/marketplace.html", import.meta.url);
-const dataAdapterPath = new URL("../public/marketplace-data.js", import.meta.url);
+const publicFile = (path) => new URL(`../public/${path}`, import.meta.url);
+const dataAdapterPath = publicFile("marketplace/core/data.js");
 const marketplaceModules = [
-  "marketplace-catalog.js",
-  "marketplace-membership.js",
-  "marketplace-experience.js",
-  "marketplace-shell.js",
-  "marketplace-experts.js",
-  "marketplace-admin.js",
+  "marketplace/core/catalog.js",
+  "marketplace/features/membership.js",
+  "marketplace/features/experience.js",
+  "marketplace/core/shell.js",
+  "marketplace/features/experts.js",
+  "marketplace/features/admin.js",
 ];
 const browserModules = [
-  "marketplace-runtime-config.js",
-  "marketplace-firebase-adapter.js",
-  "marketplace-payment.js",
-  "vant-intelligence.js",
+  "marketplace/config/runtime-config.js",
+  "marketplace/integrations/firebase-adapter.js",
+  "marketplace/integrations/payment.js",
+  "marketplace/intelligence/vant-intelligence.js",
   ...marketplaceModules,
 ];
 
@@ -28,7 +29,7 @@ async function source() {
 
 async function appSource() {
   const modules = await Promise.all(
-    marketplaceModules.map((file) => readFile(new URL(`../public/${file}`, import.meta.url), "utf8")),
+    marketplaceModules.map((file) => readFile(publicFile(file), "utf8")),
   );
   return `${await source()}\n${modules.join("\n")}`;
 }
@@ -42,17 +43,17 @@ test("keeps every marketplace script syntactically valid", async () => {
   }
 
   const adapter = await readFile(dataAdapterPath, "utf8");
-  assert.doesNotThrow(() => new vm.Script(adapter, { filename: "marketplace-data.js" }));
+  assert.doesNotThrow(() => new vm.Script(adapter, { filename: "marketplace/core/data.js" }));
   for (const file of browserModules) {
-    const script = await readFile(new URL(`../public/${file}`, import.meta.url), "utf8");
+    const script = await readFile(publicFile(file), "utf8");
     assert.doesNotThrow(() => new vm.Script(script, { filename: file }));
   }
 });
 
 test("prepares a native provider checkout without trusting or storing browser totals", async () => {
   const html = await appSource();
-  const payment = await readFile(new URL("../public/marketplace-payment.js", import.meta.url), "utf8");
-  const firebase = await readFile(new URL("../public/marketplace-firebase-adapter.js", import.meta.url), "utf8");
+  const payment = await readFile(publicFile("marketplace/integrations/payment.js"), "utf8");
+  const firebase = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
   const adapter = await readFile(dataAdapterPath, "utf8");
 
   assert.match(html, /paymentBrick_container/);
@@ -70,8 +71,8 @@ test("prepares a native provider checkout without trusting or storing browser to
 });
 
 test("uses Google popup, App Check and a local VANT intelligence boundary", async () => {
-  const firebase = await readFile(new URL("../public/marketplace-firebase-adapter.js", import.meta.url), "utf8");
-  const intelligenceSource = await readFile(new URL("../public/vant-intelligence.js", import.meta.url), "utf8");
+  const firebase = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const intelligenceSource = await readFile(publicFile("marketplace/intelligence/vant-intelligence.js"), "utf8");
   assert.match(firebase, /signInWithPopup/);
   assert.match(firebase, /ReCaptchaEnterpriseProvider/);
   assert.doesNotMatch(intelligenceSource, /\bfetch\s*\(|XMLHttpRequest|WebSocket/);
@@ -88,7 +89,7 @@ test("uses Google popup, App Check and a local VANT intelligence boundary", asyn
 test("ships default-deny data rules and keeps secrets out of public runtime", async () => {
   const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
-  const runtime = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  const runtime = await readFile(publicFile("marketplace/config/runtime-config.js"), "utf8");
   assert.match(rules, /request\.auth\.token\.admin == true/);
   assert.match(rules, /allow read, write: if false/);
   assert.match(rules, /enrollments\/\$\(courseId\)/);
@@ -129,7 +130,7 @@ test("uses isolated accounts without obsolete credentials or autofill", async ()
     assert.ok(!html.includes(fixture), `login fixture leaked into marketplace: ${fixture}`);
   }
 
-  assert.match(html, /marketplace-data\.js/);
+  assert.match(html, /marketplace\/core\/data\.js/);
   assert.match(html, /loadUserState/);
   assert.match(html, /saveSharedState/);
   assert.match(adapter, /PBKDF2/);
@@ -178,7 +179,7 @@ test("local adapter keeps account records isolated and enforces admin role", asy
     console,
   };
   context.window = context;
-  vm.runInNewContext(adapterSource, context, { filename: "marketplace-data.js" });
+  vm.runInNewContext(adapterSource, context, { filename: "marketplace/core/data.js" });
   const adapter = context.VantMarketplaceData.createAdapter({
     namespace: "marketplace.test",
     localAdminEmails: ["admin@example.test"],
@@ -208,7 +209,7 @@ test("local adapter keeps account records isolated and enforces admin role", asy
 
 test("repository local account signs in without storing its plain-text password", async () => {
   const adapterSource = await readFile(dataAdapterPath, "utf8");
-  const runtimeSource = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  const runtimeSource = await readFile(publicFile("marketplace/config/runtime-config.js"), "utf8");
   const makeStorage = () => {
     const values = new Map();
     return {
@@ -228,8 +229,8 @@ test("repository local account signs in without storing its plain-text password"
     console,
   };
   context.window = context;
-  vm.runInNewContext(runtimeSource, context, { filename: "marketplace-runtime-config.js" });
-  vm.runInNewContext(adapterSource, context, { filename: "marketplace-data.js" });
+  vm.runInNewContext(runtimeSource, context, { filename: "marketplace/config/runtime-config.js" });
+  vm.runInNewContext(adapterSource, context, { filename: "marketplace/core/data.js" });
   const adapter = context.VantMarketplaceData.createAdapter(context.__VANT_MARKETPLACE_CONFIG__);
   const localPassword = [1, 2, 3, 4, 5, 6].join("");
   const identity = await adapter.signIn({
@@ -333,7 +334,7 @@ test("ships Mini Experts with secure products, versioning and isolated student c
   const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
   const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
-  const runtime = await readFile(new URL("../public/marketplace-runtime-config.js", import.meta.url), "utf8");
+  const runtime = await readFile(publicFile("marketplace/config/runtime-config.js"), "utf8");
   const seed = JSON.parse(await readFile(new URL("../firebase/seed/marketplace.json", import.meta.url), "utf8"));
 
   for (const contract of [
@@ -363,7 +364,7 @@ test("ships Mini Experts with secure products, versioning and isolated student c
 });
 
 test("Mini Expert intelligence only answers from approved knowledge and blocks secrets", async () => {
-  const intelligenceSource = await readFile(new URL("../public/vant-intelligence.js", import.meta.url), "utf8");
+  const intelligenceSource = await readFile(publicFile("marketplace/intelligence/vant-intelligence.js"), "utf8");
   const context = { window: {} };
   vm.runInNewContext(intelligenceSource, context, { filename: "vant-intelligence.js" });
   const expert = context.window.VantIntelligence.createExpertEngine({

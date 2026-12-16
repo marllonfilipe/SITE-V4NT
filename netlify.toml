@@ -25,12 +25,7 @@
     Cache-Control = "no-store"
 
 [[headers]]
-  for = "/marketplace-*.js"
-  [headers.values]
-    Cache-Control = "no-store"
-
-[[headers]]
-  for = "/marketplace-runtime-config.js"
+  for = "/marketplace/*"
   [headers.values]
     Cache-Control = "no-store"
 

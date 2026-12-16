@@ -7,12 +7,16 @@
   },
   "scripts": {
     "dev": "vinext dev",
+    "prebuild": "npm run validate:structure",
     "build": "vinext build",
+    "prebuild:static": "npm run validate:structure",
     "build:static": "node scripts/build-static.mjs",
     "build:netlify": "npm run build:static",
     "build:aws": "npm run build:static",
     "start": "vinext start",
     "preview:static": "node scripts/preview-static.mjs",
+    "validate:structure": "node scripts/validate-structure.mjs",
+    "verify:homologation": "npm run validate:structure && npm run lint && npm test && npm --prefix functions test && npm run build:static",
     "test": "npm run build && node --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"

@@ -7,7 +7,7 @@
 - Contas precisam ter e-mail verificado. Cadastros por e-mail recebem a mensagem de confirmação antes da primeira sessão.
 - Contas com o claim `admin` precisam comprovar um segundo fator. O primeiro acesso orienta o cadastro por SMS; sessões seguintes aceitam fatores SMS ou TOTP já cadastrados.
 - Escritas administrativas exigem `auth_time` de no máximo dez minutos. O frontend solicita reautenticação por senha ou Google e as regras repetem a validação.
-- A função `validateMarketplaceSession` verifica novamente o ID token com `checkRevoked: true`. Sessões revogadas ou usuários desativados falham de forma fechada.
+- A renovação forçada do ID token valida sessões comuns no Firebase. Para administradores, a função `validateMarketplaceSession` verifica novamente o token com `checkRevoked: true`; se a função ainda não estiver implantada, o acesso administrativo falha de forma fechada sem interromper o login dos alunos.
 - Recuperação de senha usa `sendPasswordResetEmail`; a interface devolve mensagem neutra para não confirmar se um endereço está cadastrado.
 - Firestore e Storage exigem e-mail verificado e MFA para acesso administrativo. Dados privados continuam limitados pelo UID do proprietário.
 

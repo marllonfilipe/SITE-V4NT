@@ -287,6 +287,7 @@ test("authentication mission enforces verified email, MFA, revocation and recent
   assert.match(firebaseAdapter, /reauthenticateWithCredential/);
   assert.match(firebaseAdapter, /reauthenticateWithPopup/);
   assert.match(firebaseAdapter, /validateMarketplaceSession/);
+  assert.match(firebaseAdapter, /if \(token\.claims\.admin === true\) \{[\s\S]*validateServerSession\(\)/);
   assert.match(firebaseAdapter, /let cachedIdentity = null/);
   assert.doesNotMatch(firebaseAdapter, /safeJson\(sessionStorage\.getItem/);
   assert.match(backend, /verifyIdToken\(requestIdToken\(request\), true\)/);

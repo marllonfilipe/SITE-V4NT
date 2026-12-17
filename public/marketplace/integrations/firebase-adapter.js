@@ -173,12 +173,17 @@
         await authSdk.signOut(auth);
         throw new Error("O acesso administrativo exige confirmação do segundo fator. Entre novamente.");
       }
-      const verified = await validateServerSession();
+      let role = "aluno";
+      if (token.claims.admin === true) {
+        const verified = await validateServerSession();
+        if (verified?.role !== "admin") throw new Error("A sessão administrativa não foi validada pelo servidor.");
+        role = "admin";
+      }
       const identity = {
         id: firebaseUser.uid,
         email: firebaseUser.email || "",
         name: firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Aluno VANT",
-        role: verified?.role === "admin" ? "admin" : "aluno",
+        role,
       };
       cachedIdentity = identity;
       sessionStorage.setItem(sessionKey, JSON.stringify(identity));

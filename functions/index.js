@@ -492,6 +492,46 @@ function validateExpertDraft(raw) {
   };
 }
 
+function validateSharedAdminState(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new HttpsError("invalid-argument", "Estado administrativo inválido.");
+  const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity"];
+  const selected = Object.fromEntries(allowed.filter((key) => Object.hasOwn(raw, key)).map((key) => [key, raw[key]]));
+  let serialized;
+  try { serialized = JSON.stringify(selected); } catch { throw new HttpsError("invalid-argument", "Estado administrativo inválido."); }
+  if (!serialized || Buffer.byteLength(serialized, "utf8") > 700000) throw new HttpsError("invalid-argument", "Estado administrativo excede o limite permitido.");
+  return JSON.parse(serialized);
+}
+
+export const saveMarketplaceAdminState = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), state = validateSharedAdminState(request.data?.state);
+  await db.doc("marketplaceAdmin/shared").set({ ...state, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid }, { merge: false });
+  return { saved: true };
+});
+
+export const saveMiniExpertDraftAdmin = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || "");
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  const draft = validateExpertDraft(request.data?.draft), root = db.doc(`miniExperts/${expertId}`), current = await root.get(), batch = db.batch();
+  if (!current.exists) batch.create(root, {
+    expertId, name: draft.name, description: draft.description, courseId: draft.courseId,
+    objective: draft.objective, specialty: draft.specialty, priceCents: draft.priceCents,
+    bundlePriceCents: draft.bundlePriceCents, accent: draft.accent, status: "draft",
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  batch.set(db.doc(`miniExperts/${expertId}/private/draft`), { ...draft, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid }, { merge: false });
+  await batch.commit();
+  return { expertId, ...draft, status: "draft" };
+});
+
+export const addMiniExpertTrainingMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || ""), text = cleanText(request.data?.text, 4000);
+  if (!validId(expertId) || !text) throw new HttpsError("invalid-argument", "Mensagem de treinamento inválida.");
+  if (!(await db.doc(`miniExperts/${expertId}`).get()).exists) throw new HttpsError("not-found", "Mini Expert não encontrado.");
+  const role = request.data?.role === "assistant" ? "assistant" : "admin", ref = db.collection(`miniExperts/${expertId}/trainingMessages`).doc();
+  await ref.create({ role, text, createdAt: FieldValue.serverTimestamp(), createdBy: uid });
+  return { id: ref.id, role, text };
+});
+
 function expertAnswer(question, version, course) {
   const safe = cleanText(question, 1200);
   if (!safe) throw new HttpsError("invalid-argument", "Escreva uma pergunta.");

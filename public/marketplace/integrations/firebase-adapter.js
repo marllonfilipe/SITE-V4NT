@@ -425,27 +425,8 @@
       },
       async saveSharedState(value) {
         await ensureAdminSession({ recent: true });
-        const { db, firestoreSdk } = await services();
-        const batch = firestoreSdk.writeBatch(db);
-        batch.set(firestoreSdk.doc(db, "marketplaceAdmin", "shared"), {
-          ...value,
-          updatedAt: firestoreSdk.serverTimestamp(),
-          updatedBy: cachedIdentity.id,
-        }, { merge: true });
-        for (const plan of Array.isArray(value?.subscriptionPlans) ? value.subscriptionPlans : []) {
-          if (!["start", "pro", "business"].includes(plan.id)) continue;
-          batch.set(firestoreSdk.doc(db, "subscriptionPlans", plan.id), {
-            name: cleanText(plan.name, 60),
-            price: Math.max(1, Math.min(100000, Number(plan.price) || 1)),
-            courseIds: Array.isArray(plan.courseIds) ? [...new Set(plan.courseIds.map(String))].slice(0, 30) : [],
-            liveCredits: Math.max(0, Math.min(20, Math.round(Number(plan.liveCredits) || 0))),
-            description: cleanText(plan.description, 180),
-            active: true,
-            updatedAt: firestoreSdk.serverTimestamp(),
-            updatedBy: cachedIdentity.id,
-          }, { merge: true });
-        }
-        await batch.commit();
+        const { functions, functionsSdk } = await services();
+        await functionsSdk.httpsCallable(functions, "saveMarketplaceAdminState")({ state: value });
       },
       async processPayment(input) {
         const { functions, functionsSdk } = await services();
@@ -564,18 +545,15 @@
         await ensureAdminSession({ recent: true });
         const id = cleanText(input?.id, 80);
         if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error("Identificador inválido.");
-        const { db, firestoreSdk } = await services(), root = firestoreSdk.doc(db, "miniExperts", id), draft = input.draft || {}, current = await firestoreSdk.getDoc(root);
-        const batch = firestoreSdk.writeBatch(db);
-        if (!current.exists()) batch.set(root, { expertId: id, name: cleanText(draft.name, 120), description: cleanText(draft.description, 600), courseId: String(draft.courseId || ""), status: "draft", updatedAt: firestoreSdk.serverTimestamp() });
-        batch.set(firestoreSdk.doc(root, "private", "draft"), { ...draft, updatedAt: firestoreSdk.serverTimestamp(), updatedBy: cachedIdentity.id }, { merge: false });
-        await batch.commit();
-        return { id, ...draft, status: input.status || "draft" };
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "saveMiniExpertDraftAdmin")({ expertId: id, draft: input.draft || {} });
+        return { id, ...result.data };
       },
       async addExpertTrainingMessage(expertId, message) {
         await ensureAdminSession({ recent: true });
-        const { db, firestoreSdk } = await services(), text = cleanText(message?.text, 4000);
-        const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "miniExperts", cleanText(expertId, 80), "trainingMessages"), { role: message?.role === "assistant" ? "assistant" : "admin", text, createdAt: firestoreSdk.serverTimestamp(), createdBy: cachedIdentity.id });
-        return { id: ref.id, role: message?.role === "assistant" ? "assistant" : "admin", text };
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "addMiniExpertTrainingMessage")({ expertId: cleanText(expertId, 80), role: message?.role === "assistant" ? "assistant" : "admin", text: cleanText(message?.text, 4000) });
+        return result.data;
       },
       async publishMiniExpert(expertId) {
         await ensureAdminSession({ recent: true });

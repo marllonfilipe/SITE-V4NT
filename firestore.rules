@@ -13,7 +13,21 @@ service cloud.firestore {
         && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
     }
     function validText(value, max) { return value is string && value.size() <= max; }
+    function validRequiredText(value, max) { return validText(value, max) && value.size() > 0; }
+    function validId(value) { return value is string && value.matches('^[A-Za-z0-9_-]{1,80}$'); }
+    function validTimestamp(value) { return value is timestamp && value <= request.time; }
     function validPhone(value) { return value is string && (value == '' || value.matches('^[0-9]{10,15}$')); }
+    function validProfile(data) {
+      return data.keys().hasOnly(['name', 'email', 'company', 'jobTitle', 'phone', 'whatsappOptIn', 'createdAt', 'updatedAt'])
+        && validRequiredText(data.name, 120)
+        && data.email == request.auth.token.email
+        && validText(data.get('company', ''), 160)
+        && validText(data.get('jobTitle', ''), 120)
+        && validPhone(data.get('phone', ''))
+        && data.get('whatsappOptIn', false) is bool
+        && validTimestamp(data.updatedAt)
+        && validTimestamp(data.get('createdAt', request.time));
+    }
     function activeSubscription(uid, courseId) {
       return exists(/databases/$(database)/documents/users/$(uid)/subscriptions/current)
         && get(/databases/$(database)/documents/users/$(uid)/subscriptions/current).data.status == 'active'
@@ -33,37 +47,32 @@ service cloud.firestore {
 
     match /catalog/{courseId} {
       allow read: if resource.data.published == true || admin();
-      allow create, update, delete: if recentAdmin();
+      allow create, update, delete: if false;
     }
 
     match /coupons/{couponId} {
       allow read: if admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /products/{productId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /users/{uid} {
       allow read: if owner(uid) || admin();
       allow create: if owner(uid)
-        && request.resource.data.keys().hasOnly(['name', 'email', 'company', 'jobTitle', 'phone', 'whatsappOptIn', 'createdAt', 'updatedAt'])
-        && validText(request.resource.data.name, 120)
-        && request.resource.data.email == request.auth.token.email;
+        && validProfile(request.resource.data);
       allow update: if owner(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'company', 'jobTitle', 'phone', 'whatsappOptIn', 'updatedAt'])
-        && validText(request.resource.data.name, 120)
-        && validText(request.resource.data.company, 160)
-        && validText(request.resource.data.jobTitle, 120)
-        && validPhone(request.resource.data.phone)
-        && request.resource.data.whatsappOptIn is bool;
+        && validProfile(request.resource.data);
       allow delete: if false;
 
       match /preferences/{documentId} {
         allow read: if owner(uid) || admin();
         allow create, update: if owner(uid)
+          && documentId == 'marketplace'
           && request.resource.data.keys().hasOnly(['prefs', 'mentorHistory', 'aiChats', 'activeAiChatId', 'updatedAt'])
           && request.resource.data.prefs is list
           && request.resource.data.prefs.size() <= 10
@@ -71,8 +80,9 @@ service cloud.firestore {
           && request.resource.data.mentorHistory.size() <= 24
           && request.resource.data.aiChats is list
           && request.resource.data.aiChats.size() <= 12
-          && validText(request.resource.data.activeAiChatId, 40);
-        allow delete: if owner(uid);
+          && validText(request.resource.data.activeAiChatId, 40)
+          && validTimestamp(request.resource.data.updatedAt);
+        allow delete: if owner(uid) && documentId == 'marketplace';
       }
 
       match /progress/{courseId} {
@@ -84,18 +94,20 @@ service cloud.firestore {
           && request.resource.data.percent >= 0
           && request.resource.data.percent <= 100
           && request.resource.data.completedLessons is list
-          && request.resource.data.completedLessons.size() <= 500;
+          && request.resource.data.completedLessons.size() <= 500
+          && validId(courseId)
+          && validTimestamp(request.resource.data.updatedAt);
         allow delete: if false;
       }
 
       match /enrollments/{courseId} {
         allow read: if owner(uid) || admin();
-        allow write: if recentAdmin();
+        allow write: if false;
       }
 
       match /orders/{orderId} {
         allow read: if owner(uid) || admin();
-        allow write: if recentAdmin();
+        allow write: if false;
       }
 
       match /subscriptions/{subscriptionId} {
@@ -108,13 +120,17 @@ service cloud.firestore {
         allow create: if owner(uid)
           && request.resource.data.keys().hasOnly(['courseId', 'role', 'text', 'createdAt'])
           && request.resource.data.courseId is string
+          && validId(request.resource.data.courseId)
           && courseAccess(uid, request.resource.data.courseId)
           && request.resource.data.role == 'student'
-          && validText(request.resource.data.text, 1200);
+          && validRequiredText(request.resource.data.text, 1200)
+          && validTimestamp(request.resource.data.createdAt);
         allow create: if recentAdmin()
           && request.resource.data.keys().hasOnly(['courseId', 'role', 'text', 'createdAt'])
+          && validId(request.resource.data.courseId)
           && request.resource.data.role == 'mentor'
-          && validText(request.resource.data.text, 1200);
+          && validRequiredText(request.resource.data.text, 1200)
+          && validTimestamp(request.resource.data.createdAt);
         allow update, delete: if false;
       }
 
@@ -123,15 +139,19 @@ service cloud.firestore {
         allow create: if owner(uid)
           && request.resource.data.keys().hasOnly(['courseId', 'date', 'period', 'topic', 'status', 'createdAt'])
           && request.resource.data.courseId is string
+          && validId(request.resource.data.courseId)
           && courseAccess(uid, request.resource.data.courseId)
           && request.resource.data.date.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')
           && request.resource.data.period in ['manha', 'tarde', 'noite']
           && request.resource.data.status == 'requested'
-          && validText(request.resource.data.topic, 280);
+          && validRequiredText(request.resource.data.topic, 280)
+          && validTimestamp(request.resource.data.createdAt);
         allow update: if recentAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt', 'meetingUrl', 'updatedAt'])
           && request.resource.data.status in ['requested', 'confirmed', 'completed', 'cancelled']
-          && (!request.resource.data.keys().hasAny(['meetingUrl']) || validText(request.resource.data.meetingUrl, 500));
+          && (!request.resource.data.keys().hasAny(['meetingUrl']) || validText(request.resource.data.meetingUrl, 500))
+          && validTimestamp(request.resource.data.get('confirmedAt', request.time))
+          && validTimestamp(request.resource.data.updatedAt);
         allow delete: if false;
       }
 
@@ -153,21 +173,21 @@ service cloud.firestore {
 
     match /miniExperts/{expertId} {
       allow read: if resource.data.status == 'published' || admin();
-      allow create, update, delete: if recentAdmin();
+      allow create, update, delete: if false;
 
       match /private/{documentId} {
         allow read: if admin();
-        allow write: if recentAdmin();
+        allow write: if false;
       }
 
       match /versions/{versionId} {
         allow read: if admin();
-        allow write: if recentAdmin();
+        allow write: if false;
       }
 
       match /trainingMessages/{messageId} {
         allow read: if admin();
-        allow write: if recentAdmin();
+        allow write: if false;
       }
     }
 
@@ -178,12 +198,12 @@ service cloud.firestore {
 
     match /subscriptionPlans/{planId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /miniExpertPlans/{planId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /subscriptionIndex/{subscriptionId} {
@@ -192,17 +212,17 @@ service cloud.firestore {
 
     match /marketplaceAdmin/{documentId} {
       allow read: if admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /orders/{orderId} {
       allow read: if admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /automationEvents/{eventId} {
       allow read: if admin();
-      allow write: if recentAdmin();
+      allow write: if false;
     }
 
     match /webhookEvents/{eventId} {

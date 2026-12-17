@@ -52,7 +52,11 @@ const catalogDocument = (title) => ({ fields: { published: { booleanValue: true 
 assert.equal((await firestore("catalog?documentId=blocked-common", { auth: common, method: "POST", body: catalogDocument("Bloqueado") })).status, 403, "common user changed catalog");
 assert.equal((await firestore("catalog?documentId=blocked-no-mfa", { auth: adminWithoutMfa, method: "POST", body: catalogDocument("Bloqueado") })).status, 403, "admin without MFA changed catalog");
 assert.equal((await firestore("catalog?documentId=blocked-stale", { auth: staleAdmin, method: "POST", body: catalogDocument("Bloqueado") })).status, 403, "stale admin session changed catalog");
-assert.equal((await firestore("catalog?documentId=allowed-admin", { auth: adminWithMfa, method: "POST", body: catalogDocument("Permitido") })).status, 200, "recent MFA admin could not change catalog");
+assert.equal((await firestore("catalog?documentId=blocked-admin-client", { auth: adminWithMfa, method: "POST", body: catalogDocument("Bloqueado") })).status, 403, "admin client changed server-owned catalog");
+
+const mentorMessage = { fields: { courseId: { stringValue: "course-1" }, role: { stringValue: "mentor" }, text: { stringValue: "Mensagem validada" }, createdAt: { timestampValue: new Date().toISOString() } } };
+assert.equal((await firestore("users/student-a/mentorMessages?documentId=blocked-stale-admin", { auth: staleAdmin, method: "POST", body: mentorMessage })).status, 403, "stale admin session wrote a mentor message");
+assert.equal((await firestore("users/student-a/mentorMessages?documentId=allowed-recent-admin", { auth: adminWithMfa, method: "POST", body: mentorMessage })).status, 200, "recent MFA admin could not perform a bounded non-financial write");
 
 const profile = { fields: { name: { stringValue: "Student A" }, email: { stringValue: "student-a@example.test" }, createdAt: { timestampValue: new Date().toISOString() }, updatedAt: { timestampValue: new Date().toISOString() } } };
 assert.equal((await firestore("users?documentId=student-a", { auth: common, method: "POST", body: profile })).status, 200, "owner could not create profile");
@@ -61,4 +65,15 @@ assert.equal((await firestore("users/student-a", { auth: common })).status, 200,
 assert.equal((await firestore("users/student-a", { auth: unverified })).status, 403, "unverified account read private profile");
 assert.equal((await firestore("users/student-a", { auth: staleAdmin })).status, 200, "MFA admin should retain read-only access after reauth window");
 
-console.log("Regras de autenticação aprovadas: privilégio, MFA, reautenticação e isolamento.");
+const injectedProfile = { fields: { ...profile.fields, email: { stringValue: "student-b@example.test" }, role: { stringValue: "admin" } } };
+assert.equal((await firestore("users?documentId=student-b", { auth: other, method: "POST", body: injectedProfile })).status, 403, "owner injected a privileged profile field");
+
+const protectedDocument = { fields: { active: { booleanValue: true }, paymentStatus: { stringValue: "approved" }, priceCents: { integerValue: "1" } } };
+assert.equal((await firestore("users/student-a/enrollments?documentId=course-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student self-enrolled");
+assert.equal((await firestore("users/student-a/subscriptions?documentId=current", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student self-activated a subscription");
+assert.equal((await firestore("users/student-a/expertEntitlements?documentId=expert-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student created an expert entitlement");
+assert.equal((await firestore("users/student-a/orders?documentId=order-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student forged an order");
+assert.equal((await firestore("users/student-b/enrollments?documentId=course-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student wrote another user's enrollment");
+assert.equal((await firestore("marketplaceAdmin?documentId=shared", { auth: adminWithMfa, method: "POST", body: { fields: { price: { integerValue: "1" } } } })).status, 403, "admin browser bypassed the privileged backend");
+
+console.log("Regras aprovadas: privilégio, MFA, isolamento e integridade financeira protegida pelo backend.");

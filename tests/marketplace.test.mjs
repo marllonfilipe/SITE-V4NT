@@ -299,6 +299,27 @@ test("authentication mission enforces verified email, MFA, revocation and recent
   assert.match(storage, /sign_in_second_factor/);
 });
 
+test("Firestore integrity keeps financial and entitlement writes behind privileged functions", async () => {
+  const firebaseAdapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+
+  for (const collection of ["catalog", "coupons", "products", "enrollments", "subscriptions", "expertEntitlements", "subscriptionPlans", "miniExpertPlans", "orders", "marketplaceAdmin"]) {
+    assert.match(firestore, new RegExp(`match /${collection.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  }
+  assert.match(firestore, /affectedKeys\(\)\.hasOnly/);
+  assert.match(firestore, /allow create, update, delete: if false/);
+  assert.match(firestore, /match \/enrollments\/\{courseId\} \{[\s\S]*?allow write: if false/);
+  assert.match(firestore, /match \/subscriptions\/\{subscriptionId\} \{[\s\S]*?allow write: if false/);
+  assert.match(firestore, /match \/expertEntitlements\/\{expertId\} \{[\s\S]*?allow write: if false/);
+  assert.match(backend, /saveMarketplaceAdminState/);
+  assert.match(backend, /saveMiniExpertDraftAdmin/);
+  assert.match(backend, /addMiniExpertTrainingMessage/);
+  assert.match(firebaseAdapter, /httpsCallable\(functions, "saveMarketplaceAdminState"\)/);
+  assert.match(firebaseAdapter, /httpsCallable\(functions, "saveMiniExpertDraftAdmin"\)/);
+  assert.match(firebaseAdapter, /httpsCallable\(functions, "addMiniExpertTrainingMessage"\)/);
+});
+
 test("covers the four Marketplace missions without claiming external homologation", async () => {
   const html = await appSource();
 

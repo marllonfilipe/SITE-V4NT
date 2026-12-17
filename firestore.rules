@@ -230,6 +230,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /checkoutAttempts/{attemptId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /checkoutLocks/{lockId} {
+      allow read, write: if false;
+    }
+
+    match /paymentEvents/{eventId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
     match /rateLimits/{documentId} {
       allow read, write: if false;
     }

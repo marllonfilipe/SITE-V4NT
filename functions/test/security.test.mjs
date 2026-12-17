@@ -15,6 +15,10 @@ test("payment backend enforces App Check, rate limits, idempotency and signed we
   assert.match(source, /consumeAppCheckToken: true/);
   assert.match(source, /enforceCheckoutRate/);
   assert.match(source, /X-Idempotency-Key/);
+  assert.match(source, /checkoutAttempts/);
+  assert.match(source, /checkoutLocks/);
+  assert.match(source, /paymentEvents/);
+  assert.match(source, /runTransaction/);
   assert.match(source, /timingSafeEqual/);
   assert.match(source, /amount_or_currency_mismatch/);
 });
@@ -30,7 +34,7 @@ test("subscription backend keeps card data transient and grants only server plan
   assert.match(source, /getSubscriptionPlan\(planId\)/);
   assert.match(source, /subscriptionPlans\/\$\{planId\}/);
   assert.match(source, /enforceAppCheck: true/);
-  const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\r?\n {2}\};\r?\n {2}const batch/)?.[1] || "";
+  const subscriptionRecord = source.match(/const record = \{([\s\S]*?)\r?\n {2}\};\r?\n {2}const result/)?.[1] || "";
   assert.match(subscriptionRecord, /providerSubscriptionId/);
   assert.match(subscriptionRecord, /courseIds/);
   assert.match(subscriptionRecord, /\.\.\.period/);
@@ -44,16 +48,25 @@ test("subscription lifecycle expires access and follows signed provider events",
   assert.match(source, /subscription_preapproval/);
   assert.match(source, /subscription_authorized_payment/);
   assert.match(source, /authorized_payments\//);
-  assert.match(source, /invoice\.payment\?\.status === "approved"/);
+  assert.match(source, /charged_back/);
+  assert.match(source, /refunded/);
+  assert.match(source, /update\.liveCredits = 0/);
   assert.match(source, /subscriptionIndex/);
   assert.match(source, /expiresAt: Timestamp/);
+});
+
+test("refunds and chargebacks revoke only access granted by the same order", () => {
+  assert.match(source, /paymentTransition/);
+  assert.match(source, /enrollmentSnapshot\.data\(\)\?\.orderId === orderId/);
+  assert.match(source, /entitlementSnapshot\?\.data\(\)\?\.orderId === orderId/);
+  assert.match(source, /revokedByPaymentStatus/);
 });
 
 test("Mini Expert checkout grants access only after approved provider payment", () => {
   assert.match(source, /marketplacePricing/);
   assert.match(source, /productType === "expert"/);
   assert.match(source, /hasCourseAccess\(uid, courseId\)/);
-  assert.match(source, /status === "approved" && price\.expert\?\.id/);
+  assert.match(source, /transition\.grant && entitlementRef/);
   assert.match(source, /expertEntitlements/);
   assert.match(source, /grantCourse: productType === "bundle"/);
 });

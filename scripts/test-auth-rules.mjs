@@ -75,5 +75,8 @@ assert.equal((await firestore("users/student-a/expertEntitlements?documentId=exp
 assert.equal((await firestore("users/student-a/orders?documentId=order-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student forged an order");
 assert.equal((await firestore("users/student-b/enrollments?documentId=course-1", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student wrote another user's enrollment");
 assert.equal((await firestore("marketplaceAdmin?documentId=shared", { auth: adminWithMfa, method: "POST", body: { fields: { price: { integerValue: "1" } } } })).status, 403, "admin browser bypassed the privileged backend");
+assert.equal((await firestore("checkoutAttempts?documentId=payment-forged", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student forged a checkout attempt");
+assert.equal((await firestore("checkoutLocks?documentId=lock-forged", { auth: common, method: "POST", body: protectedDocument })).status, 403, "student forged a checkout lock");
+assert.equal((await firestore("paymentEvents?documentId=event-forged", { auth: adminWithMfa, method: "POST", body: protectedDocument })).status, 403, "admin browser forged a provider event");
 
 console.log("Regras aprovadas: privilégio, MFA, isolamento e integridade financeira protegida pelo backend.");

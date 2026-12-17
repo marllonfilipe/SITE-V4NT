@@ -63,6 +63,8 @@ test("prepares a native provider checkout without trusting or storing browser to
   assert.match(payment, /creditCard:\s*"all"/);
   assert.match(payment, /mountSubscription/);
   assert.match(payment, /sanitizeResult/);
+  assert.match(payment, /newAttemptId/);
+  assert.match(payment, /attemptId/);
   assert.match(payment, /formData\[key\] = undefined/);
   assert.match(firebase, /processMarketplacePayment/);
   assert.match(firebase, /processMarketplaceSubscription/);
@@ -318,6 +320,25 @@ test("Firestore integrity keeps financial and entitlement writes behind privileg
   assert.match(firebaseAdapter, /httpsCallable\(functions, "saveMarketplaceAdminState"\)/);
   assert.match(firebaseAdapter, /httpsCallable\(functions, "saveMiniExpertDraftAdmin"\)/);
   assert.match(firebaseAdapter, /httpsCallable\(functions, "addMiniExpertTrainingMessage"\)/);
+});
+
+test("payment mission uses client-bound attempts and server-only event state", async () => {
+  const payment = await readFile(publicFile("marketplace/integrations/payment.js"), "utf8");
+  const firebaseAdapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+
+  assert.match(payment, /window\.crypto\?\.randomUUID/);
+  assert.match(payment, /processPayment\(\{ attemptId/);
+  assert.match(payment, /processSubscription\(\{ attemptId/);
+  assert.match(firebaseAdapter, /attemptId: cleanText/);
+  assert.match(backend, /completedCheckoutResult/);
+  assert.match(backend, /claimPaymentEvent/);
+  assert.match(backend, /provider_contract_mismatch/);
+  assert.match(backend, /revokedByPaymentStatus/);
+  assert.match(firestore, /match \/checkoutAttempts\/\{attemptId\}/);
+  assert.match(firestore, /match \/checkoutLocks\/\{lockId\}/);
+  assert.match(firestore, /match \/paymentEvents\/\{eventId\}/);
 });
 
 test("covers the four Marketplace missions without claiming external homologation", async () => {

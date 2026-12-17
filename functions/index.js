@@ -5,6 +5,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
+import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./payment-policy.js";
 
 initializeApp();
 const db = getFirestore();
@@ -154,7 +155,11 @@ async function marketplacePricing(data, uid) {
   const productType = ["course", "expert", "bundle"].includes(data.productType) ? data.productType : "course";
   const courseId = String(data.courseId || ""), expertId = String(data.expertId || "");
   if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
-  if (productType === "course") return { ...(await pricing(courseId, data.coupon, data.includeBump === true)), productType, expert: null, grantCourse: true };
+  if (productType === "course") {
+    const enrollment = await db.doc(`users/${uid}/enrollments/${courseId}`).get();
+    if (enrollment.exists && enrollment.data()?.active === true) throw new HttpsError("already-exists", "Esta mentoria já pertence à sua biblioteca.");
+    return { ...(await pricing(courseId, data.coupon, data.includeBump === true)), productType, expert: null, grantCourse: true };
+  }
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
   const [courseSnapshot, expertSnapshot] = await Promise.all([db.doc(`catalog/${courseId}`).get(), db.doc(`miniExperts/${expertId}`).get()]);
   const courseData = courseSnapshot.data(), expertData = expertSnapshot.data();
@@ -164,6 +169,8 @@ async function marketplacePricing(data, uid) {
   if (productType === "expert" && !(await hasCourseAccess(uid, courseId))) {
     throw new HttpsError("failed-precondition", "A mentoria vinculada é necessária para comprar este Mini Expert separadamente.");
   }
+  const entitlement = await db.doc(`users/${uid}/expertEntitlements/${expertId}`).get();
+  if (entitlement.exists && entitlement.data()?.active === true) throw new HttpsError("already-exists", "Este Mini Expert já está disponível para sua conta.");
   const cents = Number(productType === "bundle" ? expertData.bundlePriceCents : expertData.priceCents);
   if (!Number.isSafeInteger(cents) || cents <= 0) throw new HttpsError("failed-precondition", "Preço do Mini Expert não configurado.");
   return {
@@ -196,32 +203,112 @@ async function mercadoPagoPayment(orderId, price, form, uid) {
   return result;
 }
 
-async function persistPayment(orderId, payment, price, uid) {
+async function beginCheckoutAttempt({ attemptId, kind, uid, fingerprint, lockKey, order = null, pendingResult = null }) {
+  if (!validAttemptId(attemptId)) throw new HttpsError("invalid-argument", "Identificador da tentativa inválido.");
+  const attemptRef = db.doc(`checkoutAttempts/${kind}_${attemptId}`), orderRef = order ? db.doc(`orders/${attemptId}`) : null;
+  const lockRef = db.doc(`checkoutLocks/${kind}_${lockKey}`);
+  return db.runTransaction(async (transaction) => {
+    const [attemptSnapshot, orderSnapshot, lockSnapshot] = await Promise.all([
+      transaction.get(attemptRef), orderRef ? transaction.get(orderRef) : Promise.resolve(null), transaction.get(lockRef),
+    ]);
+    const previous = attemptSnapshot.exists ? attemptSnapshot.data() : null, lock = lockSnapshot.exists ? lockSnapshot.data() : null, now = Date.now();
+    const decision = checkoutAttemptDecision({ previous, lock, attemptId, uid, kind, fingerprint, now });
+    if (decision === "forbidden") throw new HttpsError("permission-denied", "A tentativa não pertence a esta operação.");
+    if (decision === "replay") return { mode: "replay", attemptRef, result: previous.result };
+    if (decision === "blocked") throw new HttpsError("failed-precondition", "A tentativa foi bloqueada por segurança.");
+    if (decision === "in_progress") return { mode: "in_progress", attemptRef, result: previous.result || pendingResult || { orderId: attemptId, status: "in_process" } };
+    if (decision === "exhausted") throw new HttpsError("resource-exhausted", "Limite de reprocessamento atingido. Fale com o suporte.");
+    if (decision === "concurrent") throw new HttpsError("aborted", "Já existe um checkout em processamento para esta compra.");
+    if (attemptSnapshot.exists) {
+      transaction.set(attemptRef, {
+        status: "processing", attempts: Number(previous.attempts || 0) + 1, leaseUntil: now + 90000,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    } else {
+      transaction.create(attemptRef, {
+        attemptId, kind, uid, fingerprint, status: "processing", attempts: 1, leaseUntil: now + 90000,
+        purgeAt: Timestamp.fromMillis(now + 7 * 86400000), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    transaction.set(lockRef, { attemptId, uid, status: "processing", leaseUntil: now + 90000, purgeAt: Timestamp.fromMillis(now + 86400000), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (orderRef && !orderSnapshot.exists) transaction.create(orderRef, {
+      ...order, orderId: attemptId, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { mode: "process", attemptRef, lockRef };
+  });
+}
+
+async function completedCheckoutResult(attemptId, kind, uid) {
+  if (!validAttemptId(attemptId)) throw new HttpsError("invalid-argument", "Identificador da tentativa inválido.");
+  const snapshot = await db.doc(`checkoutAttempts/${kind}_${attemptId}`).get(), value = snapshot.data();
+  if (!snapshot.exists) return null;
+  if (value?.uid !== uid || value?.kind !== kind) throw new HttpsError("permission-denied", "A tentativa não pertence a esta conta.");
+  return value.status === "completed" && value.result ? value.result : null;
+}
+
+async function failCheckoutAttempt(attemptRef, orderId = "", lockRef = null) {
+  const batch = db.batch();
+  batch.set(attemptRef, { status: "retryable_error", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (orderId) batch.set(db.doc(`orders/${orderId}`), { status: "provider_error", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (lockRef) batch.set(lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+}
+
+async function blockCheckoutAttempt(attemptRef, lockRef, reason) {
+  const batch = db.batch();
+  batch.set(attemptRef, { status: "blocked", securityReason: cleanText(reason, 80), leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await batch.commit();
+}
+
+async function persistPayment(orderId, payment, price, uid, attemptRef = null, result = null, lockRef = null) {
   const status = cleanText(payment.status, 30), courseId = String(price.course.id);
   const orderPatch = {
     providerPaymentId: String(payment.id), status, statusDetail: cleanText(payment.status_detail, 80),
     updatedAt: FieldValue.serverTimestamp(),
   };
-  const batch = db.batch();
-  batch.set(db.doc(`orders/${orderId}`), orderPatch, { merge: true });
   const orderTitle = price.expert ? `${price.expert.name} · ${price.course.title}` : price.course.title;
-  batch.set(db.doc(`users/${uid}/orders/${orderId}`), {
-    no: orderId, t: orderTitle, v: price.totalCents / 100, m: cleanText(payment.payment_type_id, 30),
-    d: nowDate(), demo: false, ...orderPatch,
-  }, { merge: true });
-  if (status === "approved" && price.grantCourse !== false) {
-    batch.set(db.doc(`users/${uid}/enrollments/${courseId}`), {
+  const orderRef = db.doc(`orders/${orderId}`), enrollmentRef = db.doc(`users/${uid}/enrollments/${courseId}`);
+  const entitlementRef = price.expert?.id ? db.doc(`users/${uid}/expertEntitlements/${price.expert.id}`) : null;
+  const applied = await db.runTransaction(async (transaction) => {
+    const [orderSnapshot, enrollmentSnapshot, entitlementSnapshot] = await Promise.all([
+      transaction.get(orderRef), transaction.get(enrollmentRef), entitlementRef ? transaction.get(entitlementRef) : Promise.resolve(null),
+    ]);
+    if (!orderSnapshot.exists || orderSnapshot.data()?.uid !== uid) throw new Error("Order owner mismatch");
+    const existingProviderId = String(orderSnapshot.data()?.providerPaymentId || "");
+    if (existingProviderId && existingProviderId !== String(payment.id)) {
+      transaction.set(orderRef, { status: "manual_review", securityReason: "provider_payment_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return { grant: false, revoke: false };
+    }
+    const transition = paymentTransition(orderSnapshot.data()?.status, status);
+    if (!transition.apply) {
+      if (attemptRef && result) transaction.set(attemptRef, { status: "completed", result, leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      if (lockRef) transaction.set(lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return transition;
+    }
+    transaction.set(orderRef, orderPatch, { merge: true });
+    transaction.set(db.doc(`users/${uid}/orders/${orderId}`), {
+      no: orderId, t: orderTitle, v: price.totalCents / 100, m: cleanText(payment.payment_type_id, 30),
+      d: nowDate(), demo: false, ...orderPatch,
+    }, { merge: true });
+    if (transition.grant && price.grantCourse !== false) transaction.set(enrollmentRef, {
       courseId, orderId, active: true, purchasedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
-  }
-  if (status === "approved" && price.expert?.id) {
-    batch.set(db.doc(`users/${uid}/expertEntitlements/${price.expert.id}`), {
+    if (transition.grant && entitlementRef) transaction.set(entitlementRef, {
       expertId: price.expert.id, courseId, orderId, active: true, source: price.productType,
       purchasedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
-  }
-  await batch.commit();
-  if (status === "approved") {
+    if (transition.revoke && enrollmentSnapshot.data()?.orderId === orderId) transaction.set(enrollmentRef, {
+      active: false, revokedByPaymentStatus: status, updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    if (transition.revoke && entitlementRef && entitlementSnapshot?.data()?.orderId === orderId) transaction.set(entitlementRef, {
+      active: false, revokedByPaymentStatus: status, updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    if (attemptRef && result) transaction.set(attemptRef, { status: "completed", result, providerPaymentId: String(payment.id), leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (lockRef) transaction.set(lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return transition;
+  });
+  if (applied.grant) {
     try {
       await db.doc(`automationEvents/enrollment_${orderId}`).create({
         kind: "matricula", uid, orderId, courseId, status: "queued", channels: ["email", "whatsapp"], attempts: 0,
@@ -233,39 +320,44 @@ async function persistPayment(orderId, payment, price, uid) {
   }
 }
 
-function validPaymentAmount(payment, expectedCents) {
-  const paidCents = Math.round(Number(payment?.transaction_amount) * 100);
-  return payment?.currency_id === "BRL" && Number.isSafeInteger(paidCents) && paidCents === Number(expectedCents);
-}
-
 export const processMarketplacePayment = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
-  const { uid, email } = requireAuth(request), data = request.data || {}, courseId = String(data.courseId || "");
+  const { uid, email } = requireAuth(request), data = request.data || {}, courseId = String(data.courseId || ""), attemptId = String(data.attemptId || "");
+  const completed = await completedCheckoutResult(attemptId, "payment", uid);
+  if (completed) return completed;
   if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
-  await enforceCheckoutRate(uid);
   const price = await marketplacePricing(data, uid);
-  const form = safePaymentForm(data.formData, email), orderId = crypto.randomUUID();
-  await db.doc(`orders/${orderId}`).create({
+  const form = safePaymentForm(data.formData, email), orderId = attemptId;
+  const fingerprint = checkoutFingerprint({ uid, courseId, expertId: price.expert?.id || "", productType: price.productType, coupon: cleanText(data.coupon, 40).toUpperCase(), includeBump: data.includeBump === true, expectedCents: price.totalCents });
+  const attempt = await beginCheckoutAttempt({ attemptId, kind: "payment", uid, fingerprint, lockKey: fingerprint, order: {
     uid, courseId, expertId: price.expert?.id || "", productType: price.productType, expectedCents: price.totalCents, currency: "BRL", status: "creating", provider: "mercado_pago",
-    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
-  });
+  } });
+  if (attempt.mode !== "process") return attempt.result;
+  const accessRef = price.expert?.id ? db.doc(`users/${uid}/expertEntitlements/${price.expert.id}`) : db.doc(`users/${uid}/enrollments/${courseId}`);
+  const access = await accessRef.get();
+  if (access.exists && access.data()?.active === true) {
+    await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "product_already_owned");
+    throw new HttpsError("already-exists", "Este produto já pertence à sua conta.");
+  }
+  try { await enforceCheckoutRate(uid); } catch (error) {
+    await failCheckoutAttempt(attempt.attemptRef, orderId, attempt.lockRef);
+    throw error;
+  }
   let payment;
   try {
     payment = await mercadoPagoPayment(orderId, price, form, uid);
   } catch (error) {
-    await db.doc(`orders/${orderId}`).set({ status: "provider_error", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await failCheckoutAttempt(attempt.attemptRef, orderId, attempt.lockRef);
     throw error;
   }
-  if (!validPaymentAmount(payment, price.totalCents)) {
+  const orderContract = { orderId, uid, expectedCents: price.totalCents };
+  if (!validProviderPayment(payment, orderContract)) {
     await db.doc(`orders/${orderId}`).set({ status: "manual_review", securityReason: "amount_or_currency_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "provider_contract_mismatch");
     throw new HttpsError("failed-precondition", "O pagamento requer revisão antes da liberação do acesso.");
   }
-  await persistPayment(orderId, payment, price, uid);
-  const transaction = payment.point_of_interaction?.transaction_data || {};
-  return {
-    orderId, status: payment.status, statusDetail: payment.status_detail,
-    qrCode: transaction.qr_code || "", qrCodeBase64: transaction.qr_code_base64 || "",
-    ticketUrl: payment.transaction_details?.external_resource_url || "",
-  };
+  const result = safeCheckoutResult(orderId, payment);
+  await persistPayment(orderId, payment, price, uid, attempt.attemptRef, result, attempt.lockRef);
+  return result;
 });
 
 const SUBSCRIPTION_PLANS = {
@@ -300,31 +392,64 @@ function subscriptionPeriod(value) {
 }
 
 export const processMarketplaceSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
-  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 20), plan = await getSubscriptionPlan(planId);
+  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 20), attemptId = String(data.attemptId || "");
+  const completed = await completedCheckoutResult(attemptId, "subscription", uid);
+  if (completed) return completed;
+  const plan = await getSubscriptionPlan(planId);
   if (!plan) throw new HttpsError("invalid-argument", "Plano de assinatura inválido.");
   const cardToken = cleanText(data.cardToken, 600), paymentMethodId = cleanText(data.paymentMethodId, 40);
   if (!cardToken || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new HttpsError("invalid-argument", "Dados tokenizados do cartão incompletos.");
-  await enforceCheckoutRate(uid);
-  const subscriptionId = crypto.randomUUID();
-  const response = await fetch("https://api.mercadopago.com/preapproval", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${mercadoPagoAccessToken.value()}`,
-      "Content-Type": "application/json",
-      "X-Idempotency-Key": subscriptionId,
-    },
-    body: JSON.stringify({
-      reason: plan.name,
-      external_reference: subscriptionId,
-      payer_email: email,
-      card_token_id: cardToken,
-      auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.amount, currency_id: "BRL" },
-      back_url: `${appBaseUrl.value().replace(/\/$/, "")}/marketplace.html`,
-      status: "authorized",
-    }),
+  const current = await db.doc(`users/${uid}/subscriptions/current`).get();
+  if (current.exists && current.data()?.status === "active" && Number(current.data()?.expiresAt?.toMillis?.() || 0) > Date.now()) {
+    throw new HttpsError("already-exists", "Esta conta já possui uma assinatura ativa.");
+  }
+  const fingerprint = checkoutFingerprint({ uid, planId, amount: plan.amount, currency: "BRL" });
+  const userLock = checkoutFingerprint({ uid, kind: "subscription" });
+  const attempt = await beginCheckoutAttempt({
+    attemptId, kind: "subscription", uid, fingerprint, lockKey: userLock,
+    pendingResult: { subscriptionId: attemptId, planId, status: "pending", currentPeriodEnd: "" },
   });
-  const provider = await response.json();
-  if (!response.ok || !validId(provider.id) || provider.status !== "authorized") throw new HttpsError("failed-precondition", "O provedor não autorizou a assinatura.");
+  if (attempt.mode !== "process") return attempt.result;
+  const currentAfterLock = await db.doc(`users/${uid}/subscriptions/current`).get();
+  if (currentAfterLock.exists && currentAfterLock.data()?.status === "active" && Number(currentAfterLock.data()?.expiresAt?.toMillis?.() || 0) > Date.now()) {
+    await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "subscription_already_active");
+    throw new HttpsError("already-exists", "Esta conta já possui uma assinatura ativa.");
+  }
+  try { await enforceCheckoutRate(uid); } catch (error) {
+    await failCheckoutAttempt(attempt.attemptRef, "", attempt.lockRef);
+    throw error;
+  }
+  const subscriptionId = attemptId;
+  let response, provider;
+  try {
+    response = await fetch("https://api.mercadopago.com/preapproval", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${mercadoPagoAccessToken.value()}`,
+        "Content-Type": "application/json",
+        "X-Idempotency-Key": subscriptionId,
+      },
+      body: JSON.stringify({
+        reason: plan.name,
+        external_reference: subscriptionId,
+        payer_email: email,
+        card_token_id: cardToken,
+        auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.amount, currency_id: "BRL" },
+        back_url: `${appBaseUrl.value().replace(/\/$/, "")}/marketplace.html`,
+        status: "authorized",
+      }),
+    });
+    provider = await response.json();
+  } catch (error) {
+    await failCheckoutAttempt(attempt.attemptRef, "", attempt.lockRef);
+    throw error;
+  }
+  const providerAmount = Number(provider?.auto_recurring?.transaction_amount), providerCurrency = String(provider?.auto_recurring?.currency_id || "");
+  if (!response.ok || !validId(provider.id) || provider.status !== "authorized" || String(provider.external_reference || "") !== subscriptionId
+    || providerCurrency !== "BRL" || Math.round(providerAmount * 100) !== Math.round(plan.amount * 100)) {
+    await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "provider_contract_mismatch");
+    throw new HttpsError("failed-precondition", "O provedor não autorizou a assinatura com os valores esperados.");
+  }
   const period = subscriptionPeriod(provider.next_payment_date);
   const record = {
     subscriptionId,
@@ -338,11 +463,18 @@ export const processMarketplaceSubscription = onCall({ region: REGION, enforceAp
     updatedAt: FieldValue.serverTimestamp(),
     createdAt: FieldValue.serverTimestamp(),
   };
-  const batch = db.batch();
-  batch.set(db.doc(`users/${uid}/subscriptions/current`), record, { merge: false });
-  batch.set(db.doc(`subscriptionIndex/${provider.id}`), { uid, subscriptionId, planId, providerSubscriptionId: String(provider.id), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: false });
-  await batch.commit();
-  return { subscriptionId, planId, status: "active", currentPeriodEnd: period.currentPeriodEnd };
+  const result = { subscriptionId, planId, status: "active", currentPeriodEnd: period.currentPeriodEnd };
+  await db.runTransaction(async (transaction) => {
+    const currentSnapshot = await transaction.get(db.doc(`users/${uid}/subscriptions/current`));
+    if (currentSnapshot.exists && currentSnapshot.data()?.status === "active" && currentSnapshot.data()?.subscriptionId !== subscriptionId) {
+      throw new HttpsError("already-exists", "Outra assinatura já foi ativada para esta conta.");
+    }
+    transaction.set(db.doc(`users/${uid}/subscriptions/current`), record, { merge: false });
+    transaction.set(db.doc(`subscriptionIndex/${provider.id}`), { uid, subscriptionId, planId, providerSubscriptionId: String(provider.id), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+    transaction.set(attempt.attemptRef, { status: "completed", result, providerSubscriptionId: String(provider.id), leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    transaction.set(attempt.lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+  return result;
 });
 
 export const cancelMarketplaceSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
@@ -388,21 +520,49 @@ async function fetchMercadoResource(path) {
   return response.json();
 }
 
+async function claimPaymentEvent(eventId, payload) {
+  const ref = db.doc(`paymentEvents/${eventId}`), now = Date.now();
+  const claimed = await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref), current = snapshot.data() || {};
+    if (current.status === "processed") return false;
+    if (current.status === "processing" && Number(current.leaseUntil || 0) > now) return false;
+    transaction.set(ref, {
+      ...payload, status: "processing", attempts: Number(current.attempts || 0) + 1,
+      leaseUntil: now + 90000, updatedAt: FieldValue.serverTimestamp(),
+      ...(snapshot.exists ? {} : { purgeAt: Timestamp.fromMillis(now + 90 * 86400000), createdAt: FieldValue.serverTimestamp() }),
+    }, { merge: true });
+    return true;
+  });
+  return { claimed, ref };
+}
+
+async function completePaymentEvent(ref, extra = {}) {
+  await ref.set({ ...extra, status: "processed", leaseUntil: 0, processedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+}
+
+async function failPaymentEvent(ref) {
+  await ref.set({ status: "retryable_error", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+}
+
 async function syncProviderSubscription(provider, invoice = null) {
   if (!validId(provider?.id)) throw new Error("Invalid subscription");
   const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), plan = await getSubscriptionPlan(index?.planId);
   if (!indexSnapshot.exists || !validUid(index?.uid) || !validId(index?.subscriptionId) || !plan) throw new Error("Unknown subscription");
   if (String(provider.external_reference || "") !== index.subscriptionId) throw new Error("Subscription reference mismatch");
+  let invoiceStatus = "";
   if (invoice) {
-    const paid = invoice.payment?.status === "approved", amount = Math.round(Number(invoice.transaction_amount) * 100);
+    invoiceStatus = String(invoice.payment?.status || "");
+    const amount = Math.round(Number(invoice.transaction_amount) * 100);
     if (invoice.currency_id !== "BRL" || amount !== Math.round(plan.amount * 100)) throw new Error("Subscription amount mismatch");
-    if (!paid) return { ignored: true, index };
+    if (!["approved", "rejected", "cancelled", "refunded", "charged_back"].includes(invoiceStatus)) return { ignored: true, index };
   }
-  const active = provider.status === "authorized", period = active ? subscriptionPeriod(provider.next_payment_date) : { currentPeriodEnd: new Date().toISOString(), expiresAt: Timestamp.now() };
+  const reversed = ["rejected", "cancelled", "refunded", "charged_back"].includes(invoiceStatus);
+  const active = provider.status === "authorized" && !reversed, period = active ? subscriptionPeriod(provider.next_payment_date) : { currentPeriodEnd: new Date().toISOString(), expiresAt: Timestamp.now() };
   const ref = db.doc(`users/${index.uid}/subscriptions/current`), current = await ref.get();
   if (!current.exists || current.data()?.subscriptionId !== index.subscriptionId || current.data()?.providerSubscriptionId !== String(provider.id)) throw new Error("Subscription owner mismatch");
-  const update = { status: active ? "active" : "inactive", ...period, updatedAt: FieldValue.serverTimestamp() };
+  const update = { status: active ? "active" : reversed ? invoiceStatus : "inactive", ...period, updatedAt: FieldValue.serverTimestamp() };
   if (invoice && active) update.liveCredits = plan.liveCredits;
+  if (!active) update.liveCredits = 0;
   const batch = db.batch();
   batch.set(ref, update, { merge: true });
   batch.set(indexRef, { status: update.status, currentPeriodEnd: period.currentPeriodEnd, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -419,12 +579,17 @@ async function handleSubscriptionWebhook(topic, resourceId) {
   } else {
     provider = await fetchMercadoResource(`preapproval/${encodeURIComponent(resourceId)}`);
   }
-  const eventRef = db.doc(`webhookEvents/subscription_${resourceId}_${cleanText(topic, 40)}`), previous = await eventRef.get();
-  if (previous.data()?.status === "processed") return "Duplicate";
-  await eventRef.set({ resourceId, topic, status: "received", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  const result = await syncProviderSubscription(provider, invoice);
-  await eventRef.set({ status: "processed", ignored: result.ignored, processedAt: FieldValue.serverTimestamp() }, { merge: true });
-  return "OK";
+  const eventStatus = cleanText(invoice?.payment?.status || provider?.status, 30);
+  const event = await claimPaymentEvent(`subscription_${resourceId}_${cleanText(topic, 40)}_${eventStatus}`, { resourceId, topic, providerStatus: eventStatus });
+  if (!event.claimed) return "Duplicate";
+  try {
+    const result = await syncProviderSubscription(provider, invoice);
+    await completePaymentEvent(event.ref, { ignored: result.ignored });
+    return "OK";
+  } catch (error) {
+    await failPaymentEvent(event.ref);
+    throw error;
+  }
 }
 
 export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoPagoAccessToken, mercadoPagoWebhookSecret] }, async (req, res) => {
@@ -441,14 +606,16 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
     const orderRef = db.doc(`orders/${orderId}`), orderSnapshot = await orderRef.get();
     if (!orderSnapshot.exists) { res.status(202).send("Unknown order"); return; }
     const order = orderSnapshot.data();
-    if (!validPaymentAmount(payment, order.expectedCents)) {
+    if (!validProviderPayment(payment, { orderId, uid: order.uid, expectedCents: order.expectedCents })) {
       await orderRef.set({ status: "manual_review", securityReason: "amount_or_currency_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       res.status(202).send("Review required"); return;
     }
-    const eventRef = db.doc(`webhookEvents/payment_${paymentId}_${cleanText(payment.status, 30)}`);
-    const previousEvent = await eventRef.get();
-    if (previousEvent.data()?.status === "processed") { res.status(200).send("Duplicate"); return; }
-    await eventRef.set({ paymentId, orderId, status: "received", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (order.providerPaymentId && String(order.providerPaymentId) !== String(payment.id)) {
+      await orderRef.set({ status: "manual_review", securityReason: "provider_payment_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      res.status(202).send("Review required"); return;
+    }
+    const event = await claimPaymentEvent(`payment_${paymentId}_${cleanText(payment.status, 30)}`, { paymentId, orderId, providerStatus: cleanText(payment.status, 30) });
+    if (!event.claimed) { res.status(200).send("Duplicate"); return; }
     const [courseSnapshot, expertSnapshot] = await Promise.all([
       db.doc(`catalog/${order.courseId}`).get(),
       order.expertId ? db.doc(`miniExperts/${order.expertId}`).get() : Promise.resolve(null),
@@ -460,9 +627,14 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
       grantCourse: order.productType !== "expert",
       totalCents: order.expectedCents,
     };
-    await persistPayment(orderId, payment, price, order.uid);
-    await eventRef.set({ status: "processed", processedAt: FieldValue.serverTimestamp() }, { merge: true });
-    res.status(200).send("OK");
+    try {
+      await persistPayment(orderId, payment, price, order.uid);
+      await completePaymentEvent(event.ref);
+      res.status(200).send("OK");
+    } catch (error) {
+      await failPaymentEvent(event.ref);
+      throw error;
+    }
   } catch { res.status(500).send("Temporary failure"); }
 });
 

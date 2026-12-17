@@ -432,6 +432,7 @@
         const { functions, functionsSdk } = await services();
         const callable = functionsSdk.httpsCallable(functions, "processMarketplacePayment");
         const result = await callable({
+          attemptId: cleanText(input.attemptId, 80),
           courseId: String(input.courseId),
           expertId: cleanText(input.expertId, 80),
           productType: ["course", "expert", "bundle"].includes(input.productType) ? input.productType : "course",
@@ -443,13 +444,13 @@
       },
       async processSubscription(input) {
         const planId = cleanText(input?.planId, 20);
-        if (!["start", "pro", "business"].includes(planId)) throw new Error("Plano de assinatura inválido.");
+        if (!["essential", "professional", "corporate", "elite"].includes(planId)) throw new Error("Plano de assinatura inválido.");
         const { functions, functionsSdk } = await services();
         const token = cleanText(input?.formData?.token, 600);
         const paymentMethodId = cleanText(input?.formData?.payment_method_id, 40);
         if (!token || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new Error("Dados do cartão incompletos.");
         const callable = functionsSdk.httpsCallable(functions, "processMarketplaceSubscription");
-        const result = await callable({ planId, cardToken: token, paymentMethodId });
+        const result = await callable({ attemptId: cleanText(input?.attemptId, 80), planId, cardToken: token, paymentMethodId });
         const data = result?.data || {};
         return {
           subscriptionId: cleanText(data.subscriptionId, 80),

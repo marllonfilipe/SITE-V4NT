@@ -7,7 +7,7 @@ O Marketplace usa negação por padrão e separa dados de experiência, que pode
 ## Fronteiras de escrita
 
 - `catalog`, `coupons`, `products`, `subscriptionPlans` e `miniExpertPlans`: leitura pública somente quando ativa/publicada; nenhuma escrita pelo cliente.
-- `orders`, `users/{uid}/orders`, `users/{uid}/enrollments`, `users/{uid}/subscriptions`, `users/{uid}/expertEntitlements`, `subscriptionIndex`, `automationEvents`, `webhookEvents` e `rateLimits`: nenhuma escrita pelo cliente.
+- `orders`, `users/{uid}/orders`, `users/{uid}/enrollments`, `users/{uid}/subscriptions`, `users/{uid}/expertEntitlements`, `subscriptionIndex`, `automationEvents`, `checkoutAttempts`, `checkoutLocks`, `paymentEvents`, `webhookEvents` e `rateLimits`: nenhuma escrita pelo cliente.
 - `marketplaceAdmin`, rascunhos, versões e treinamento de Mini Experts: leitura administrativa delimitada; gravação somente por funções privilegiadas.
 - Perfil, preferências, progresso, mensagens e pedidos de mentoria: isolamento por UID, listas de campos permitidos, tipos, limites, timestamps e transições específicas.
 - Qualquer caminho não declarado termina em `allow read, write: if false`.

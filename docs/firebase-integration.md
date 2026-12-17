@@ -22,7 +22,8 @@ Coleções principais:
 - `users/{uid}`: perfil; subcoleções `preferences`, `progress`, `orders`, `enrollments`, `subscriptions`, `mentorMessages` e `mentorRequests`.
 - `orders/{orderId}`: pedido autoritativo, sem cartão, CVV, token ou documento do pagador.
 - `subscriptionIndex/{providerId}`: índice backend-only para reconciliar renovação, pausa e cancelamento; não contém dados de cartão.
-- `webhookEvents/{eventId}`: idempotência do provedor.
+- `checkoutAttempts/{attemptId}` e `checkoutLocks/{lockId}`: idempotência do checkout e exclusão de tentativas concorrentes.
+- `paymentEvents/{eventId}`: reivindicação transacional e idempotência dos eventos do provedor.
 - `automationEvents/{eventId}`: fila limitada de e-mail/WhatsApp.
 
 ## Ativação

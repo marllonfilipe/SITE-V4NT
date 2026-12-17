@@ -44,6 +44,8 @@
   }
 
   function createLocalAdapter(config) {
+    const localHost = typeof location === "undefined" || ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
+    if (!localHost) throw new Error("O modo local de autenticação não está disponível neste ambiente.");
     const namespace = config.namespace || "vant.marketplace.v2";
     const adminEmails = new Set((config.localAdminEmails || []).map(normalizeEmail));
     const localAccounts = new Map((config.localAccounts || []).map((account) => [normalizeEmail(account.email), account]));
@@ -112,6 +114,9 @@
       },
       async signInWithGoogle() {
         throw new Error("O login com Google ainda não está disponível.");
+      },
+      async sendPasswordReset() {
+        throw new Error("A recuperação de senha requer o ambiente Firebase.");
       },
       async processPayment() {
         throw new Error("O pagamento está temporariamente indisponível.");
@@ -224,6 +229,9 @@
       getCurrentUser() {
         return identity;
       },
+      async restoreSession() {
+        return identity;
+      },
       async loadUserState() {
         if (!identity) return null;
         return safeJson(localStorage.getItem(key("user", identity.id)), null);
@@ -249,7 +257,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");
@@ -260,6 +268,7 @@
       console.error("O serviço de dados selecionado não foi carregado.");
       throw new Error("Não foi possível iniciar o Marketplace.");
     }
+    if (config.provider && config.provider !== "local") throw new Error("Provedor de autenticação inválido.");
     return createLocalAdapter(config);
   }
 

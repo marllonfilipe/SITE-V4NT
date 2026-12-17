@@ -16,6 +16,7 @@
     "start": "vinext start",
     "preview:static": "node scripts/preview-static.mjs",
     "validate:structure": "node scripts/validate-structure.mjs",
+    "test:auth-rules": "npx --yes firebase-tools@14.18.0 emulators:exec --project demo-vant-marketplace --only firestore \"node scripts/test-auth-rules.mjs\"",
     "verify:homologation": "npm run validate:structure && npm run lint && npm test && npm --prefix functions test && npm run build:static",
     "test": "npm run build && node --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",

@@ -93,7 +93,7 @@ $("#lf").addEventListener("submit",async ev=>{ev.preventDefault();const e=$("#le
   await Promise.all([loadSharedState(),loadMiniExperts()]);if(role==="admin"){if(identity.role!=="admin")throw new Error("Esta conta não possui permissão administrativa.");Object.assign(user,{name:identity.name,email:identity.email});await loadAdminMiniExperts();openAdm()}else await doLogin(identity)
  }catch(err){er.textContent=err&&err.message?err.message:"Não foi possível autenticar esta conta."}
  finally{btn.disabled=false;btn.textContent=signup?"Criar conta":"Entrar"}});
-document.addEventListener("click",e=>{if(!e.target.closest(".pw")){$("#pm").hidden=true;$("#pbtn").setAttribute("aria-expanded","false")}
+document.addEventListener("click",async e=>{if(!e.target.closest(".pw")){$("#pm").hidden=true;$("#pbtn").setAttribute("aria-expanded","false")}
  const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act;
  if(a==="pm"){const h=$("#pm").hidden;renderPM();$("#pm").hidden=!h;t.setAttribute("aria-expanded",String(h))}
  else if(a==="nav"){$("#pm").hidden=true;const n=t.dataset.n;if(n==="lib")goLib();else if(n==="plans"||n==="support"||n==="experts"){view=n;document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===n));render();scrollTo(0,0)}else if(n==="logout")logout();else if(n==="help")toast("A central de ajuda estará disponível em breve.");else{tab=n;openAcc()}}
@@ -112,7 +112,7 @@ document.addEventListener("click",e=>{if(!e.target.closest(".pw")){$("#pm").hidd
  else if(a==="lib2")goLib();
  else if(a==="eye"){const i=$("#lp");i.type=i.type==="password"?"text":"password";t.textContent=i.type==="password"?"Mostrar":"Ocultar"}
  else if(a==="google")loginGoogle();
- else if(a==="forgot")toast("A recuperação de senha estará disponível em breve.");
+ else if(a==="forgot"){const email=$("#le").value.trim(),er=$("#lerr");if(!/\S+@\S+\.\S+/.test(email)){er.textContent="Digite seu e-mail para recuperar a senha.";return}er.textContent="";t.disabled=true;try{await dataAdapter.sendPasswordReset(email);toast("Se a conta existir, você receberá as instruções de recuperação por e-mail.")}catch(_){er.textContent="Não foi possível iniciar a recuperação agora. Tente novamente."}finally{t.disabled=false}}
  else if(a==="mentor-send")sendMentor();
  else if(a==="sw2"){signup=!signup;$("#nf").hidden=!signup;$("#lt").textContent=signup?"Criar conta":"Entrar";$("#lbtn").textContent=signup?"Criar conta":"Entrar";$("#lsw").textContent=signup?"Já tem conta?":"Novo por aqui?";t.textContent=signup?"Entrar":"Crie sua conta"}});
 document.addEventListener("change",e=>{if(e.target.dataset.act==="bump"){ck.bump=e.target.checked?1:0;drawSM();updInst();if(isLiveCheckout())void mountLivePayment()}});

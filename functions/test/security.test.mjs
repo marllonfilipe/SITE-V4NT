@@ -67,3 +67,13 @@ test("Mini Expert brain keeps drafts private and student conversations isolated"
   assert.match(source, /blocksSensitive/);
   assert.match(source, /enforceAppCheck: true/);
 });
+
+test("admin sessions require verified email, MFA, revocation checks and recent authentication", () => {
+  assert.match(source, /email_verified !== true/);
+  assert.match(source, /getAuth\(\)\.verifyIdToken\(requestIdToken\(request\), true\)/);
+  assert.match(source, /decoded\.admin !== true/);
+  assert.match(source, /decoded\.firebase\?\.sign_in_second_factor/);
+  assert.match(source, /ADMIN_REAUTH_SECONDS/);
+  assert.match(source, /validateMarketplaceSession/);
+  assert.match(source, /await requireAdmin\(request\)/);
+});

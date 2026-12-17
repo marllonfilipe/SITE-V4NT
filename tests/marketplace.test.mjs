@@ -244,6 +244,60 @@ test("repository local account signs in without storing its plain-text password"
   assert.ok(!adapterSource.includes('password: "'));
 });
 
+test("production cannot enable the local authentication adapter", async () => {
+  const runtimeSource = await readFile(publicFile("marketplace/config/runtime-config.js"), "utf8");
+  const adapterSource = await readFile(dataAdapterPath, "utf8");
+  const runtimeContext = {
+    location: { hostname: "academy.vant.com.br" },
+    __VANT_MARKETPLACE_CONFIG__: { provider: "local", localAdminEmails: ["attacker@example.test"], localAccounts: [{ email: "attacker@example.test" }] },
+  };
+  runtimeContext.window = runtimeContext;
+  vm.runInNewContext(runtimeSource, runtimeContext, { filename: "runtime-config.js" });
+  assert.equal(runtimeContext.__VANT_MARKETPLACE_CONFIG__.provider, "firebase");
+  assert.equal(runtimeContext.__VANT_MARKETPLACE_CONFIG__.localAdminEmails.length, 0);
+  assert.equal(runtimeContext.__VANT_MARKETPLACE_CONFIG__.localAccounts.length, 0);
+
+  const adapterContext = {
+    crypto: webcrypto,
+    TextEncoder,
+    Uint8Array,
+    location: { hostname: "academy.vant.com.br" },
+    console,
+  };
+  adapterContext.window = adapterContext;
+  vm.runInNewContext(adapterSource, adapterContext, { filename: "marketplace/core/data.js" });
+  assert.throws(
+    () => adapterContext.VantMarketplaceData.createAdapter({ provider: "local" }),
+    /modo local de autenticação não está disponível/,
+  );
+});
+
+test("authentication mission enforces verified email, MFA, revocation and recent admin access", async () => {
+  const html = await source();
+  const firebaseAdapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
+
+  assert.match(html, /auth-challenge/);
+  assert.match(firebaseAdapter, /sendPasswordResetEmail/);
+  assert.match(firebaseAdapter, /sendEmailVerification/);
+  assert.match(firebaseAdapter, /multiFactor\(firebaseUser\)/);
+  assert.match(firebaseAdapter, /sign_in_second_factor/);
+  assert.match(firebaseAdapter, /reauthenticateWithCredential/);
+  assert.match(firebaseAdapter, /reauthenticateWithPopup/);
+  assert.match(firebaseAdapter, /validateMarketplaceSession/);
+  assert.match(firebaseAdapter, /let cachedIdentity = null/);
+  assert.doesNotMatch(firebaseAdapter, /safeJson\(sessionStorage\.getItem/);
+  assert.match(backend, /verifyIdToken\(requestIdToken\(request\), true\)/);
+  assert.match(backend, /decoded\.firebase\?\.sign_in_second_factor/);
+  assert.match(backend, /ADMIN_REAUTH_SECONDS/);
+  assert.match(firestore, /function recentAdmin\(\)/);
+  assert.match(firestore, /sign_in_second_factor/);
+  assert.match(storage, /function recentAdmin\(\)/);
+  assert.match(storage, /sign_in_second_factor/);
+});
+
 test("covers the four Marketplace missions without claiming external homologation", async () => {
   const html = await appSource();
 

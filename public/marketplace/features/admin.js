@@ -183,6 +183,6 @@ document.addEventListener("change",e=>{const i=e.target;
  if(i.dataset.a==="price"||/^(bn|bp|bd|cd2|cp2)$/.test(i.id))toast("Valores atualizados")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(ed)closeEd();const am=$("#apm");if(am)am.hidden=true}if(e.key==="Enter"&&e.target.id==="mentor-q"){e.preventDefault();sendMentor()}});
 let persistTimer=null;document.addEventListener("click",e=>{if(e.target.closest("#adm,#aov")){clearTimeout(persistTimer);persistTimer=setTimeout(saveState,0)}});document.addEventListener("change",e=>{if(e.target.closest("#adm,#aov"))saveState()});addEventListener("beforeunload",saveState);
-async function bootstrap(){await Promise.all([loadSharedState(),loadPlanCatalog(),loadMiniExperts()]);const identity=dataAdapter.getCurrentUser();if(identity){if(identity.role==="admin"){Object.assign(user,{name:identity.name,email:identity.email});await loadAdminMiniExperts();openAdm()}else await doLogin(identity)}else render()}
+async function bootstrap(){await Promise.all([loadSharedState(),loadPlanCatalog(),loadMiniExperts()]);let identity=null;try{identity=await dataAdapter.restoreSession()}catch(error){await dataAdapter.signOut();$("#lerr").textContent=error?.message||"Sua sessão expirou. Entre novamente."}if(identity){if(identity.role==="admin"){Object.assign(user,{name:identity.name,email:identity.email});await loadAdminMiniExperts();openAdm()}else await doLogin(identity)}else render()}
 bootstrap();
 if (location.hash === "#cadastro") $("#lswb").click();

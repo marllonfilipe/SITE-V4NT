@@ -1,8 +1,16 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() { return request.auth != null; }
-    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function admin() {
+      return signedIn()
+        && request.auth.token.admin == true
+        && request.auth.token.firebase.get('sign_in_second_factor', null) != null;
+    }
+    function recentAdmin() {
+      return admin()
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
+    }
     function enrolled(courseId) {
       return signedIn() && (
         (
@@ -37,23 +45,23 @@ service firebase.storage {
 
     match /courses/{courseId}/public/{path=**} {
       allow read: if firestore.get(/databases/(default)/documents/catalog/$(courseId)).data.published == true || admin();
-      allow write: if admin() && safeCourseUpload();
+      allow write: if recentAdmin() && safeCourseUpload();
     }
 
     match /courses/{courseId}/protected/{path=**} {
       allow read: if enrolled(courseId) || admin();
-      allow write: if admin() && safeCourseUpload();
+      allow write: if recentAdmin() && safeCourseUpload();
     }
 
     match /users/{uid}/certificates/{fileName} {
       allow read: if (signedIn() && request.auth.uid == uid) || admin();
-      allow write: if admin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
+      allow write: if recentAdmin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
     }
 
     match /mini-experts/{expertId}/materials/{fileName} {
       allow read: if admin() || expertAccess(expertId);
-      allow create, update: if admin() && safeExpertMaterial();
-      allow delete: if admin();
+      allow create, update: if recentAdmin() && safeExpertMaterial();
+      allow delete: if recentAdmin();
     }
 
     match /users/{uid}/mini-expert-submissions/{expertId}/{fileName} {

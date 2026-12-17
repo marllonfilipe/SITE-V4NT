@@ -4,13 +4,39 @@
   const SDK_VERSION = "13.4.0";
   const sdk = (service) => import(`https://www.gstatic.com/firebasejs/${SDK_VERSION}/firebase-${service}.js`);
   const cleanText = (value, max = 200) => String(value || "").trim().slice(0, max);
-  const safeJson = (value, fallback = null) => { try { return JSON.parse(value); } catch { return fallback; } };
+  const ADMIN_REAUTH_SECONDS = 10 * 60;
 
   function createAdapter(firebaseConfig, appConfig = {}) {
     const namespace = appConfig.namespace || "vant.marketplace.v3";
     const sessionKey = `${namespace}:firebase-session`;
-    let cachedIdentity = safeJson(sessionStorage.getItem(sessionKey));
+    let cachedIdentity = null;
     let servicePromise;
+
+    function requestChallenge({ title, description, label, type = "text", autocomplete = "one-time-code", value = "" }) {
+      const dialog = document.getElementById("auth-challenge");
+      const form = document.getElementById("auth-challenge-form");
+      const input = document.getElementById("auth-challenge-input");
+      if (!dialog || !form || !input || typeof dialog.showModal !== "function") throw new Error("Não foi possível abrir a validação de segurança.");
+      document.getElementById("auth-challenge-title").textContent = title;
+      document.getElementById("auth-challenge-description").textContent = description;
+      document.getElementById("auth-challenge-label").textContent = label;
+      document.getElementById("auth-challenge-error").textContent = "";
+      input.type = type;
+      input.autocomplete = autocomplete;
+      input.value = value;
+      dialog.returnValue = "";
+      return new Promise((resolve, reject) => {
+        dialog.addEventListener("close", () => {
+          if (dialog.returnValue !== "confirm" || !input.value.trim()) {
+            reject(new Error("Validação de segurança cancelada."));
+            return;
+          }
+          resolve(input.value.trim());
+        }, { once: true });
+        dialog.showModal();
+        setTimeout(() => input.focus(), 0);
+      });
+    }
 
     async function resolveConfig() {
       if (firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId) return firebaseConfig;
@@ -59,14 +85,100 @@
       });
     }
 
+    function tokenHasMfa(token) {
+      return Boolean(token?.claims?.firebase?.sign_in_second_factor);
+    }
+
+    async function resolveMultiFactor(error, service) {
+      if (error?.code !== "auth/multi-factor-auth-required") throw error;
+      const { auth, authSdk } = service;
+      const resolver = authSdk.getMultiFactorResolver(auth, error);
+      let selected = 0;
+      if (resolver.hints.length > 1) {
+        const options = resolver.hints.map((hint, index) => `${index + 1}. ${hint.displayName || hint.phoneNumber || hint.factorId}`).join("\n");
+        selected = Number(await requestChallenge({
+          title: "Confirme seu segundo fator",
+          description: options,
+          label: "Número do método",
+          autocomplete: "off",
+          value: "1",
+        })) - 1;
+      }
+      const hint = resolver.hints[selected];
+      if (!hint) throw new Error("Segundo fator inválido.");
+      let assertion;
+      if (hint.factorId === authSdk.PhoneMultiFactorGenerator.FACTOR_ID) {
+        const verifier = new authSdk.RecaptchaVerifier(auth, "auth-recaptcha", { size: "invisible" });
+        try {
+          const verificationId = await new authSdk.PhoneAuthProvider(auth).verifyPhoneNumber({ multiFactorHint: hint, session: resolver.session }, verifier);
+          const code = await requestChallenge({ title: "Código de segurança", description: `Enviamos um código para ${hint.phoneNumber || "o telefone cadastrado"}.`, label: "Código recebido" });
+          assertion = authSdk.PhoneMultiFactorGenerator.assertion(authSdk.PhoneAuthProvider.credential(verificationId, code));
+        } finally {
+          verifier.clear();
+        }
+      } else if (hint.factorId === authSdk.TotpMultiFactorGenerator.FACTOR_ID) {
+        const code = await requestChallenge({ title: "Código de segurança", description: "Digite o código do seu aplicativo autenticador.", label: "Código recebido" });
+        assertion = authSdk.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code);
+      } else {
+        throw new Error("O segundo fator cadastrado não é compatível.");
+      }
+      return resolver.resolveSignIn(assertion);
+    }
+
+    async function enrollAdminMfa(firebaseUser, service) {
+      const { auth, authSdk } = service;
+      const phoneNumber = await requestChallenge({
+        title: "Proteja o acesso administrativo",
+        description: "O segundo fator é obrigatório para administradores. Informe um celular com DDI; ele será usado pelo Firebase para validar o acesso.",
+        label: "Celular com DDI",
+        type: "tel",
+        autocomplete: "tel",
+        value: "+55",
+      });
+      if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber.replace(/[\s()-]/g, ""))) throw new Error("Informe o celular no formato internacional, por exemplo +5511999999999.");
+      const verifier = new authSdk.RecaptchaVerifier(auth, "auth-recaptcha", { size: "invisible" });
+      try {
+        const session = await authSdk.multiFactor(firebaseUser).getSession();
+        const verificationId = await new authSdk.PhoneAuthProvider(auth).verifyPhoneNumber({ phoneNumber: phoneNumber.replace(/[\s()-]/g, ""), session }, verifier);
+        const code = await requestChallenge({ title: "Confirme o segundo fator", description: "Digite o código enviado por SMS.", label: "Código recebido" });
+        const assertion = authSdk.PhoneMultiFactorGenerator.assertion(authSdk.PhoneAuthProvider.credential(verificationId, code));
+        await authSdk.multiFactor(firebaseUser).enroll(assertion, "Admin VANT");
+      } finally {
+        verifier.clear();
+      }
+    }
+
+    async function validateServerSession() {
+      const { functions, functionsSdk } = await services();
+      const result = await functionsSdk.httpsCallable(functions, "validateMarketplaceSession")({});
+      return result.data;
+    }
+
     async function identityFor(firebaseUser) {
-      const { authSdk } = await services();
+      const service = await services();
+      const { auth, authSdk } = service;
+      if (!firebaseUser.emailVerified) {
+        if (firebaseUser.providerData.some((item) => item.providerId === "password")) await authSdk.sendEmailVerification(firebaseUser);
+        await authSdk.signOut(auth);
+        throw new Error("Verifique seu e-mail antes de entrar. Enviamos uma nova mensagem de confirmação.");
+      }
       const token = await authSdk.getIdTokenResult(firebaseUser, true);
+      if (token.claims.admin === true && !tokenHasMfa(token)) {
+        const factors = authSdk.multiFactor(firebaseUser).enrolledFactors;
+        if (!factors.length) {
+          await enrollAdminMfa(firebaseUser, service);
+          await authSdk.signOut(auth);
+          throw new Error("Segundo fator cadastrado. Entre novamente para concluir o acesso administrativo.");
+        }
+        await authSdk.signOut(auth);
+        throw new Error("O acesso administrativo exige confirmação do segundo fator. Entre novamente.");
+      }
+      const verified = await validateServerSession();
       const identity = {
         id: firebaseUser.uid,
         email: firebaseUser.email || "",
         name: firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Aluno VANT",
-        role: token.claims.admin === true ? "admin" : "aluno",
+        role: verified?.role === "admin" ? "admin" : "aluno",
       };
       cachedIdentity = identity;
       sessionStorage.setItem(sessionKey, JSON.stringify(identity));
@@ -77,6 +189,52 @@
       if (requestedRole === "admin" && identity.role !== "admin") {
         throw new Error("Esta conta não possui permissão administrativa.");
       }
+      return identity;
+    }
+
+    async function signInOperation(operation) {
+      const service = await services();
+      try {
+        return await operation(service);
+      } catch (error) {
+        return resolveMultiFactor(error, service);
+      }
+    }
+
+    async function reauthenticateAdmin(firebaseUser) {
+      const service = await services();
+      const { authSdk } = service;
+      const providers = new Set(firebaseUser.providerData.map((item) => item.providerId));
+      try {
+        if (providers.has("password")) {
+          const password = await requestChallenge({ title: "Confirme sua identidade", description: "Esta operação administrativa exige autenticação recente.", label: "Sua senha", type: "password", autocomplete: "current-password" });
+          const credential = authSdk.EmailAuthProvider.credential(firebaseUser.email, password);
+          return await authSdk.reauthenticateWithCredential(firebaseUser, credential);
+        }
+        if (providers.has("google.com")) {
+          const provider = new authSdk.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          return await authSdk.reauthenticateWithPopup(firebaseUser, provider);
+        }
+      } catch (error) {
+        return resolveMultiFactor(error, service);
+      }
+      throw new Error("Não foi possível reautenticar esta conta administrativa.");
+    }
+
+    async function ensureAdminSession({ recent = false } = {}) {
+      const firebaseUser = await currentUser();
+      const { authSdk } = await services();
+      let token = await authSdk.getIdTokenResult(firebaseUser, true);
+      if (token.claims.admin !== true || !tokenHasMfa(token) || firebaseUser.emailVerified !== true) throw new Error("Sessão administrativa inválida.");
+      const authAge = (Date.now() - new Date(token.authTime).getTime()) / 1000;
+      if (recent && (!Number.isFinite(authAge) || authAge > ADMIN_REAUTH_SECONDS)) {
+        await reauthenticateAdmin(firebaseUser);
+        token = await authSdk.getIdTokenResult(firebaseUser, true);
+        if (!tokenHasMfa(token)) throw new Error("Confirme o segundo fator para continuar.");
+      }
+      const identity = await identityFor(firebaseUser);
+      if (identity.role !== "admin") throw new Error("Permissão administrativa necessária.");
       return identity;
     }
 
@@ -95,23 +253,49 @@
         const { auth, authSdk } = await services();
         const result = await authSdk.createUserWithEmailAndPassword(auth, String(email).trim(), password);
         await authSdk.updateProfile(result.user, { displayName: cleanText(name, 120) });
-        await ensureProfile(result.user, name);
-        return identityFor(result.user);
+        await authSdk.sendEmailVerification(result.user);
+        await authSdk.signOut(auth);
+        cachedIdentity = null;
+        sessionStorage.removeItem(sessionKey);
+        throw new Error("Conta criada. Confirme o e-mail enviado antes de entrar.");
       },
       async signIn({ email, password, requestedRole = "aluno" }) {
         const { auth, authSdk } = await services();
-        const result = await authSdk.signInWithEmailAndPassword(auth, String(email).trim(), password);
+        const result = await signInOperation(({ auth: activeAuth, authSdk: activeSdk }) => activeSdk.signInWithEmailAndPassword(activeAuth, String(email).trim(), password));
+        const identity = await identityFor(result.user);
         await ensureProfile(result.user);
-        return requireRole(await identityFor(result.user), requestedRole);
+        try {
+          return requireRole(identity, requestedRole);
+        } catch (error) {
+          await authSdk.signOut(auth);
+          cachedIdentity = null;
+          sessionStorage.removeItem(sessionKey);
+          throw error;
+        }
       },
       async signInWithGoogle({ requestedRole = "aluno" } = {}) {
         if (appConfig.google?.enabled === false) throw new Error("Login com Google desativado neste ambiente.");
         const { auth, authSdk } = await services();
         const provider = new authSdk.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
-        const result = await authSdk.signInWithPopup(auth, provider);
+        const result = await signInOperation(({ auth: activeAuth, authSdk: activeSdk }) => activeSdk.signInWithPopup(activeAuth, provider));
+        const identity = await identityFor(result.user);
         await ensureProfile(result.user);
-        return requireRole(await identityFor(result.user), requestedRole);
+        try {
+          return requireRole(identity, requestedRole);
+        } catch (error) {
+          await authSdk.signOut(auth);
+          cachedIdentity = null;
+          sessionStorage.removeItem(sessionKey);
+          throw error;
+        }
+      },
+      async sendPasswordReset(email) {
+        const normalized = String(email || "").trim().toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(normalized)) throw new Error("Digite seu e-mail para recuperar a senha.");
+        const { auth, authSdk } = await services();
+        await authSdk.sendPasswordResetEmail(auth, normalized);
+        return { sent: true };
       },
       async signOut() {
         const { auth, authSdk } = await services();
@@ -121,6 +305,17 @@
       },
       getCurrentUser() {
         return cachedIdentity;
+      },
+      async restoreSession() {
+        try {
+          const firebaseUser = await currentUser();
+          return await identityFor(firebaseUser);
+        } catch (error) {
+          cachedIdentity = null;
+          sessionStorage.removeItem(sessionKey);
+          if (/Entre novamente|Sessão Firebase não disponível/.test(error?.message || "")) return null;
+          throw error;
+        }
       },
       async loadUserState() {
         const firebaseUser = await currentUser();
@@ -213,6 +408,7 @@
       },
       async loadSharedState() {
         if (cachedIdentity?.role !== "admin") return null;
+        await ensureAdminSession();
         const { db, firestoreSdk } = await services();
         const snapshot = await firestoreSdk.getDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"));
         return snapshot.exists() ? snapshot.data() : null;
@@ -223,7 +419,7 @@
         return snapshot.docs.map(item => ({ id: item.id, ...item.data() })).filter(plan => plan.active === true);
       },
       async saveSharedState(value) {
-        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        await ensureAdminSession({ recent: true });
         const { db, firestoreSdk } = await services();
         const batch = firestoreSdk.writeBatch(db);
         batch.set(firestoreSdk.doc(db, "marketplaceAdmin", "shared"), {
@@ -348,7 +544,7 @@
         return result.data;
       },
       async loadAdminMiniExperts() {
-        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        await ensureAdminSession();
         const { db, firestoreSdk } = await services(), roots = await firestoreSdk.getDocs(firestoreSdk.collection(db, "miniExperts"));
         return Promise.all(roots.docs.map(async (root) => {
           const [draft, versions, training] = await Promise.all([
@@ -360,7 +556,7 @@
         }));
       },
       async saveMiniExpertDraft(input) {
-        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        await ensureAdminSession({ recent: true });
         const id = cleanText(input?.id, 80);
         if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error("Identificador inválido.");
         const { db, firestoreSdk } = await services(), root = firestoreSdk.doc(db, "miniExperts", id), draft = input.draft || {}, current = await firestoreSdk.getDoc(root);
@@ -371,28 +567,31 @@
         return { id, ...draft, status: input.status || "draft" };
       },
       async addExpertTrainingMessage(expertId, message) {
-        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        await ensureAdminSession({ recent: true });
         const { db, firestoreSdk } = await services(), text = cleanText(message?.text, 4000);
         const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "miniExperts", cleanText(expertId, 80), "trainingMessages"), { role: message?.role === "assistant" ? "assistant" : "admin", text, createdAt: firestoreSdk.serverTimestamp(), createdBy: cachedIdentity.id });
         return { id: ref.id, role: message?.role === "assistant" ? "assistant" : "admin", text };
       },
       async publishMiniExpert(expertId) {
+        await ensureAdminSession({ recent: true });
         const { functions, functionsSdk } = await services();
         const result = await functionsSdk.httpsCallable(functions, "publishMiniExpert")({ expertId: cleanText(expertId, 80) });
         return result.data;
       },
       async restoreMiniExpertVersion(expertId, versionId) {
+        await ensureAdminSession({ recent: true });
         const { functions, functionsSdk } = await services();
         const result = await functionsSdk.httpsCallable(functions, "restoreMiniExpertVersion")({ expertId: cleanText(expertId, 80), versionId: cleanText(versionId, 80) });
         return result.data;
       },
       async previewMiniExpert(expertId, message) {
+        await ensureAdminSession();
         const { functions, functionsSdk } = await services();
         const result = await functionsSdk.httpsCallable(functions, "previewMiniExpert")({ expertId: cleanText(expertId, 80), message: cleanText(message, 1200) });
         return result.data;
       },
       async uploadMiniExpertMaterial(expertId, file) {
-        if (cachedIdentity?.role !== "admin") throw new Error("Permissão administrativa necessária.");
+        await ensureAdminSession({ recent: true });
         const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"];
         if (!file || file.size <= 0 || file.size > 20 * 1024 * 1024 || !allowed.includes(file.type)) throw new Error("Use PDF, DOCX, TXT, CSV, XLSX, PNG, JPG ou WEBP de até 20 MB.");
         const { storage, storageSdk } = await services(), materialId = crypto.randomUUID(), safeName = String(file.name || "material").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120), path = `mini-experts/${cleanText(expertId, 80)}/materials/${materialId}_${safeName}`;

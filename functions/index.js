@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -23,17 +24,46 @@ const cleanText = (value, max = 200) => String(value || "").trim().slice(0, max)
 const validId = (value) => /^[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
 const validUid = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !value.includes("/");
 const nowDate = () => new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+const ADMIN_REAUTH_SECONDS = 10 * 60;
 
 function requireAuth(request) {
-  if (!request.auth?.uid || !request.auth.token.email) throw new HttpsError("unauthenticated", "Entre novamente para continuar.");
+  if (!request.auth?.uid || !request.auth.token.email || request.auth.token.email_verified !== true) throw new HttpsError("unauthenticated", "Confirme seu e-mail e entre novamente.");
   return { uid: request.auth.uid, email: String(request.auth.token.email) };
 }
 
-function requireAdmin(request) {
-  const identity = requireAuth(request);
-  if (request.auth?.token?.admin !== true) throw new HttpsError("permission-denied", "Permissão administrativa necessária.");
-  return identity;
+function requestIdToken(request) {
+  const authorization = String(request.rawRequest?.headers?.authorization || "");
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) throw new HttpsError("unauthenticated", "Sessão inválida. Entre novamente.");
+  return match[1];
 }
+
+async function verifyRequestSession(request, { admin = false, recent = false } = {}) {
+  const identity = requireAuth(request);
+  let decoded;
+  try {
+    decoded = await getAuth().verifyIdToken(requestIdToken(request), true);
+  } catch {
+    throw new HttpsError("unauthenticated", "A sessão expirou ou foi revogada. Entre novamente.");
+  }
+  if (decoded.uid !== identity.uid || decoded.email !== identity.email || decoded.email_verified !== true) throw new HttpsError("unauthenticated", "A identidade da sessão não confere.");
+  if (admin) {
+    if (decoded.admin !== true) throw new HttpsError("permission-denied", "Permissão administrativa necessária.");
+    if (!decoded.firebase?.sign_in_second_factor) throw new HttpsError("permission-denied", "Confirme o segundo fator para acessar a administração.");
+    if (recent && (!Number.isFinite(decoded.auth_time) || Date.now() / 1000 - decoded.auth_time > ADMIN_REAUTH_SECONDS)) throw new HttpsError("unauthenticated", "Reautentique sua conta para concluir esta operação.");
+  }
+  return { ...identity, decoded };
+}
+
+async function requireAdmin(request) {
+  return verifyRequestSession(request, { admin: true, recent: true });
+}
+
+export const validateMarketplaceSession = onCall({ region: REGION }, async (request) => {
+  const { uid, email, decoded } = await verifyRequestSession(request);
+  if (decoded.admin === true && !decoded.firebase?.sign_in_second_factor) throw new HttpsError("permission-denied", "O segundo fator é obrigatório para administradores.");
+  return { uid, email, role: decoded.admin === true ? "admin" : "aluno", emailVerified: true, mfa: Boolean(decoded.firebase?.sign_in_second_factor) };
+});
 
 async function hasCourseAccess(uid, courseId) {
   const [enrollment, subscription] = await Promise.all([
@@ -479,7 +509,7 @@ function expertAnswer(question, version, course) {
 }
 
 export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
-  const { uid } = requireAdmin(request), expertId = String(request.data?.expertId || "");
+  const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || "");
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
   const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
   if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");
@@ -497,7 +527,7 @@ export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true,
 });
 
 export const restoreMiniExpertVersion = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
-  const { uid } = requireAdmin(request), expertId = String(request.data?.expertId || ""), versionId = String(request.data?.versionId || "");
+  const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || ""), versionId = String(request.data?.versionId || "");
   if (!validId(expertId) || !validId(versionId)) throw new HttpsError("invalid-argument", "Versão inválida.");
   const snapshot = await db.doc(`miniExperts/${expertId}/versions/${versionId}`).get();
   if (!snapshot.exists) throw new HttpsError("not-found", "Versão não encontrada.");
@@ -509,7 +539,7 @@ export const restoreMiniExpertVersion = onCall({ region: REGION, enforceAppCheck
 });
 
 export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
-  requireAdmin(request); const expertId = String(request.data?.expertId || "");
+  await requireAdmin(request); const expertId = String(request.data?.expertId || "");
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
   const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
   if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");

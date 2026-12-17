@@ -28,7 +28,7 @@
     appCheck: { enabled: false, provider: "enterprise", siteKey: "" },
     payments: { provider: "mercadoPago", mercadoPago: { publicKey: "" } },
   };
-  window.__VANT_MARKETPLACE_CONFIG__ = {
+  const resolved = {
     ...defaults,
     ...injected,
     firebase: { ...defaults.firebase, ...(injected.firebase || {}) },
@@ -37,4 +37,10 @@
     appCheck: { ...defaults.appCheck, ...(injected.appCheck || {}) },
     payments: { ...defaults.payments, ...(injected.payments || {}), mercadoPago: { ...defaults.payments.mercadoPago, ...(injected.payments?.mercadoPago || {}) } },
   };
+  if (!localHost) {
+    resolved.provider = "firebase";
+    resolved.localAccounts = [];
+    resolved.localAdminEmails = [];
+  }
+  window.__VANT_MARKETPLACE_CONFIG__ = resolved;
 }());

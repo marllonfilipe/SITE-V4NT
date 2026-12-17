@@ -1,9 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
-    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function admin() {
+      return signedIn()
+        && request.auth.token.admin == true
+        && request.auth.token.firebase.get('sign_in_second_factor', null) != null;
+    }
+    function recentAdmin() {
+      return admin()
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
+    }
     function validText(value, max) { return value is string && value.size() <= max; }
     function validPhone(value) { return value is string && (value == '' || value.matches('^[0-9]{10,15}$')); }
     function activeSubscription(uid, courseId) {
@@ -25,16 +33,17 @@ service cloud.firestore {
 
     match /catalog/{courseId} {
       allow read: if resource.data.published == true || admin();
-      allow create, update, delete: if admin();
+      allow create, update, delete: if recentAdmin();
     }
 
     match /coupons/{couponId} {
-      allow read, write: if admin();
+      allow read: if admin();
+      allow write: if recentAdmin();
     }
 
     match /products/{productId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if admin();
+      allow write: if recentAdmin();
     }
 
     match /users/{uid} {
@@ -81,12 +90,12 @@ service cloud.firestore {
 
       match /enrollments/{courseId} {
         allow read: if owner(uid) || admin();
-        allow write: if admin();
+        allow write: if recentAdmin();
       }
 
       match /orders/{orderId} {
         allow read: if owner(uid) || admin();
-        allow write: if admin();
+        allow write: if recentAdmin();
       }
 
       match /subscriptions/{subscriptionId} {
@@ -102,7 +111,7 @@ service cloud.firestore {
           && courseAccess(uid, request.resource.data.courseId)
           && request.resource.data.role == 'student'
           && validText(request.resource.data.text, 1200);
-        allow create: if admin()
+        allow create: if recentAdmin()
           && request.resource.data.keys().hasOnly(['courseId', 'role', 'text', 'createdAt'])
           && request.resource.data.role == 'mentor'
           && validText(request.resource.data.text, 1200);
@@ -119,7 +128,7 @@ service cloud.firestore {
           && request.resource.data.period in ['manha', 'tarde', 'noite']
           && request.resource.data.status == 'requested'
           && validText(request.resource.data.topic, 280);
-        allow update: if admin()
+        allow update: if recentAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt', 'meetingUrl', 'updatedAt'])
           && request.resource.data.status in ['requested', 'confirmed', 'completed', 'cancelled']
           && (!request.resource.data.keys().hasAny(['meetingUrl']) || validText(request.resource.data.meetingUrl, 500));
@@ -144,18 +153,21 @@ service cloud.firestore {
 
     match /miniExperts/{expertId} {
       allow read: if resource.data.status == 'published' || admin();
-      allow create, update, delete: if admin();
+      allow create, update, delete: if recentAdmin();
 
       match /private/{documentId} {
-        allow read, write: if admin();
+        allow read: if admin();
+        allow write: if recentAdmin();
       }
 
       match /versions/{versionId} {
-        allow read, write: if admin();
+        allow read: if admin();
+        allow write: if recentAdmin();
       }
 
       match /trainingMessages/{messageId} {
-        allow read, write: if admin();
+        allow read: if admin();
+        allow write: if recentAdmin();
       }
     }
 
@@ -166,12 +178,12 @@ service cloud.firestore {
 
     match /subscriptionPlans/{planId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if admin();
+      allow write: if recentAdmin();
     }
 
     match /miniExpertPlans/{planId} {
       allow read: if resource.data.active == true || admin();
-      allow write: if admin();
+      allow write: if recentAdmin();
     }
 
     match /subscriptionIndex/{subscriptionId} {
@@ -179,15 +191,18 @@ service cloud.firestore {
     }
 
     match /marketplaceAdmin/{documentId} {
-      allow read, write: if admin();
+      allow read: if admin();
+      allow write: if recentAdmin();
     }
 
     match /orders/{orderId} {
-      allow read, write: if admin();
+      allow read: if admin();
+      allow write: if recentAdmin();
     }
 
     match /automationEvents/{eventId} {
-      allow read, write: if admin();
+      allow read: if admin();
+      allow write: if recentAdmin();
     }
 
     match /webhookEvents/{eventId} {

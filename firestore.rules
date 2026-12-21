@@ -85,6 +85,11 @@ service cloud.firestore {
         allow delete: if owner(uid) && documentId == 'marketplace';
       }
 
+      match /privacyRequests/{requestId} {
+        allow read: if owner(uid) || admin();
+        allow write: if false;
+      }
+
       match /progress/{courseId} {
         allow read: if owner(uid) || admin();
         allow create, update: if owner(uid)

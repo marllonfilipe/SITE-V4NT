@@ -134,6 +134,16 @@
         if (!identity) throw new Error("Entre em sua conta para cancelar a assinatura.");
         return { status: "cancelled" };
       },
+      async requestPrivacyAction({ action }) {
+        if (!identity) throw new Error("Entre em sua conta para gerenciar seus dados.");
+        if (!["export", "delete"].includes(action)) throw new Error("Solicitação de privacidade inválida.");
+        const id = `PR-${Date.now().toString(36)}`, item = { id, action, status: "received", requestedAt: new Date().toISOString() };
+        const requests = safeJson(localStorage.getItem(key("privacy", identity.id)), []);
+        localStorage.setItem(key("privacy", identity.id), JSON.stringify([...requests, item].slice(-10)));
+        return item;
+      },
+      async trackExperienceEvent() { return { accepted: false, reason: "local-provider" }; },
+      async loadExperienceDashboard() { return { periodDays: 0, totals: {}, funnel: {}, topPages: [], topProducts: [], opportunities: [], source: "local" }; },
       async loadMentorWorkspace() {
         if (!identity) return { messages: [], requests: [] };
         return safeJson(localStorage.getItem(key("mentor", identity.id)), null) || { messages: [], requests: [] };
@@ -257,7 +267,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "requestPrivacyAction", "trackExperienceEvent", "loadExperienceDashboard", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

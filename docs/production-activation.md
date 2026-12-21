@@ -9,6 +9,8 @@ Firebase:
 - domínio definitivo e domínios autorizados do Auth;
 - site key reCAPTCHA Enterprise para App Check;
 - conta operacional autorizada a publicar e atribuir custom claims.
+- serviço privado de varredura antimalware compatível com o contrato descrito em `storage-security.md`;
+- enforcement de App Check habilitado também para Cloud Storage após observação em homologação.
 
 Mercado Pago:
 
@@ -40,6 +42,8 @@ Comunicação:
 4. Teste separadamente compra individual e pacote, incluindo pagamento pendente, recusado, aprovado, reenvio do webhook e divergência de valor.
 5. Confirme que aluno sem direito não lê chat, progresso, materiais, treinamento, rascunho ou versões; confirme que o administrador consegue publicar e restaurar uma versão.
 6. Faça revisão humana do conhecimento consolidado antes de cada publicação. O sistema não extrai nem aprova automaticamente o conteúdo dos arquivos enviados.
+7. Configure `MALWARE_SCANNER_URL` e `MALWARE_SCANNER_TOKEN`, teste arquivo limpo, assinatura MIME falsa, EICAR e indisponibilidade do scanner; sem resposta limpa, o arquivo deve permanecer na quarentena.
+8. Migre materiais preexistentes: recoloque cada arquivo na quarentena, aguarde `uploadAudits.result = clean` e só então remova a cópia antiga. As novas regras não liberam objetos finais sem `scanStatus = clean`.
 
 ## Planos comerciais oficiais
 

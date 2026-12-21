@@ -90,3 +90,29 @@ test("admin sessions require verified email, MFA, revocation checks and recent a
   assert.match(source, /validateMarketplaceSession/);
   assert.match(source, /await requireAdmin\(request\)/);
 });
+
+test("storage uploads are quarantined, inspected and promoted only after malware scanning", () => {
+  assert.match(source, /scanMarketplaceUpload/);
+  assert.match(source, /onObjectFinalized/);
+  assert.match(source, /quarantineContract/);
+  assert.match(source, /inspectUpload/);
+  assert.match(source, /MALWARE_SCANNER_URL/);
+  assert.match(source, /MALWARE_SCANNER_TOKEN/);
+  assert.match(source, /result: "quarantined"/);
+  assert.match(source, /result: "rejected"/);
+  assert.match(source, /result: "clean"/);
+  assert.match(source, /scanStatus: "clean"/);
+  assert.match(source, /requireCleanExpertMaterials/);
+});
+
+test("abuse controls cover App Check, admin actions, uploads and mentor operations", () => {
+  assert.match(source, /validateMarketplaceSession = onCall\(\{ region: REGION, enforceAppCheck: true \}/);
+  assert.match(source, /function enforceOperationRate/);
+  assert.match(source, /enforceOperationRate\(identity\.uid, "admin", 30/);
+  assert.match(source, /authorizeMiniExpertUpload/);
+  assert.match(source, /enforceOperationRate\(uid, "upload", 10/);
+  assert.match(source, /createMentorMessage/);
+  assert.match(source, /enforceOperationRate\(uid, "mentor", 30/);
+  assert.match(source, /createMentorRequest/);
+  assert.match(source, /enforceOperationRate\(uid, "mentor-request", 5/);
+});

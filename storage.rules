@@ -26,8 +26,12 @@ service firebase.storage {
         )
       );
     }
+    function safeName(fileName) {
+      return fileName.matches('^[A-Za-z0-9_-]{36,100}_[A-Za-z0-9._-]{1,120}$');
+    }
     function safeCourseUpload() {
-      return request.resource.size < 500 * 1024 * 1024
+      return request.resource.size > 0
+        && request.resource.size <= 100 * 1024 * 1024
         && request.resource.contentType.matches('video/.*|application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     }
     function expertAccess(expertId) {
@@ -42,32 +46,71 @@ service firebase.storage {
         && request.resource.size <= 20 * 1024 * 1024
         && request.resource.contentType.matches('application/pdf|application/vnd.openxmlformats-officedocument.wordprocessingml.document|text/plain|text/csv|application/vnd.openxmlformats-officedocument.spreadsheetml.sheet|image/png|image/jpeg|image/webp');
     }
+    function safeQuarantineMetadata(uid, targetType, resourceId) {
+      return request.resource.metadata.uploadedBy == uid
+        && request.resource.metadata.uploadId.matches('^[A-Fa-f0-9-]{36}$')
+        && request.resource.metadata.targetType == targetType
+        && request.resource.metadata.resourceId == resourceId
+        && request.resource.metadata.originalName.matches('^[A-Za-z0-9._-]{1,120}$')
+        && request.resource.metadata.scanStatus == 'pending';
+    }
+
+    match /quarantine/courses/{courseId}/{uid}/{fileName} {
+      allow create: if recentAdmin()
+        && request.auth.uid == uid
+        && safeName(fileName)
+        && safeCourseUpload()
+        && safeQuarantineMetadata(uid, 'course', courseId)
+        && request.resource.metadata.targetScope in ['public', 'protected'];
+      allow read, update, delete: if false;
+    }
+
+    match /quarantine/mini-experts/{expertId}/{uid}/{fileName} {
+      allow create: if recentAdmin()
+        && request.auth.uid == uid
+        && safeName(fileName)
+        && safeExpertMaterial()
+        && safeQuarantineMetadata(uid, 'mini-expert', expertId)
+        && request.resource.metadata.targetScope == 'private';
+      allow read, update, delete: if false;
+    }
+
+    match /quarantine/submissions/{uid}/{expertId}/{fileName} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && expertAccess(expertId)
+        && safeName(fileName)
+        && safeExpertMaterial()
+        && safeQuarantineMetadata(uid, 'submission', expertId)
+        && request.resource.metadata.targetScope == 'private';
+      allow read, update, delete: if false;
+    }
 
     match /courses/{courseId}/public/{path=**} {
-      allow read: if firestore.get(/databases/(default)/documents/catalog/$(courseId)).data.published == true || admin();
-      allow write: if recentAdmin() && safeCourseUpload();
+      allow read: if resource.metadata.scanStatus == 'clean'
+        && (firestore.get(/databases/(default)/documents/catalog/$(courseId)).data.published == true || admin());
+      allow write: if false;
     }
 
     match /courses/{courseId}/protected/{path=**} {
-      allow read: if enrolled(courseId) || admin();
-      allow write: if recentAdmin() && safeCourseUpload();
+      allow read: if resource.metadata.scanStatus == 'clean' && (enrolled(courseId) || admin());
+      allow write: if false;
     }
 
     match /users/{uid}/certificates/{fileName} {
-      allow read: if (signedIn() && request.auth.uid == uid) || admin();
-      allow write: if recentAdmin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
+      allow read: if resource.metadata.scanStatus == 'clean' && ((signedIn() && request.auth.uid == uid) || admin());
+      allow write: if false;
     }
 
     match /mini-experts/{expertId}/materials/{fileName} {
-      allow read: if admin() || expertAccess(expertId);
-      allow create, update: if recentAdmin() && safeExpertMaterial();
-      allow delete: if recentAdmin();
+      allow read: if resource.metadata.scanStatus == 'clean' && (admin() || expertAccess(expertId));
+      allow write: if false;
     }
 
     match /users/{uid}/mini-expert-submissions/{expertId}/{fileName} {
-      allow read: if admin() || (signedIn() && request.auth.uid == uid && expertAccess(expertId));
-      allow create, update: if signedIn() && request.auth.uid == uid && expertAccess(expertId) && safeExpertMaterial();
-      allow delete: if signedIn() && request.auth.uid == uid;
+      allow read: if resource.metadata.scanStatus == 'clean'
+        && (admin() || (signedIn() && request.auth.uid == uid && expertAccess(expertId)));
+      allow write: if false;
     }
 
     match /{path=**} {

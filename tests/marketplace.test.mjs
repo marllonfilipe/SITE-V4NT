@@ -341,6 +341,40 @@ test("payment mission uses client-bound attempts and server-only event state", a
   assert.match(firestore, /match \/paymentEvents\/\{eventId\}/);
 });
 
+test("storage mission routes uploads through a private quarantine", async () => {
+  const firebaseAdapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
+  const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+
+  assert.match(firebaseAdapter, /quarantine\/mini-experts/);
+  assert.match(firebaseAdapter, /scanStatus: "pending"/);
+  assert.doesNotMatch(firebaseAdapter, /uploadBytes\([\s\S]{0,200}mini-experts\/\$\{id\}\/materials/);
+  assert.match(storage, /match \/quarantine\/mini-experts/);
+  assert.match(storage, /allow read, update, delete: if false/);
+  assert.match(storage, /resource\.metadata\.scanStatus == 'clean'/);
+  assert.match(storage, /match \/mini-experts\/\{expertId\}\/materials\/\{fileName\} \{[\s\S]*?allow write: if false/);
+  assert.match(backend, /scanMarketplaceUpload/);
+  assert.match(backend, /requireCleanExpertMaterials/);
+  assert.match(firestore, /match \/uploadAudits\/\{auditId\}/);
+});
+
+test("abuse mission applies distributed limits and client auth backoff", async () => {
+  const adapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
+  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  assert.match(adapter, /authThrottle\("signin", 5/);
+  assert.match(adapter, /authThrottle\("password-reset", 3/);
+  assert.match(adapter, /httpsCallable\(functions, "createMentorMessage"\)/);
+  assert.match(adapter, /httpsCallable\(functions, "createMentorRequest"\)/);
+  assert.match(adapter, /httpsCallable\(functions, "authorizeMiniExpertUpload"\)/);
+  assert.match(backend, /validateMarketplaceSession = onCall\(\{ region: REGION, enforceAppCheck: true \}/);
+  assert.match(backend, /enforceOperationRate\(identity\.uid, "admin", 30/);
+  assert.match(backend, /enforceOperationRate\(uid, "mentor-request", 5/);
+  assert.match(rules, /match \/mentorMessages\/\{messageId\} \{[\s\S]*?allow create: if false/);
+  assert.match(rules, /match \/mentorRequests\/\{requestId\} \{[\s\S]*?allow create: if false/);
+});
+
 test("covers the four Marketplace missions without claiming external homologation", async () => {
   const html = await appSource();
 

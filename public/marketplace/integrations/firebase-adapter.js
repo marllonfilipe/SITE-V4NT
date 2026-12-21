@@ -578,9 +578,26 @@
         await ensureAdminSession({ recent: true });
         const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"];
         if (!file || file.size <= 0 || file.size > 20 * 1024 * 1024 || !allowed.includes(file.type)) throw new Error("Use PDF, DOCX, TXT, CSV, XLSX, PNG, JPG ou WEBP de até 20 MB.");
-        const { storage, storageSdk } = await services(), materialId = crypto.randomUUID(), safeName = String(file.name || "material").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120), path = `mini-experts/${cleanText(expertId, 80)}/materials/${materialId}_${safeName}`;
-        await storageSdk.uploadBytes(storageSdk.ref(storage, path), file, { contentType: file.type, customMetadata: { expertId: cleanText(expertId, 80), uploadedBy: cachedIdentity.id } });
-        return { id: materialId, name: cleanText(file.name, 180), path, contentType: file.type, size: file.size };
+        const { functions, functionsSdk, storage, storageSdk } = await services();
+        const authResult = await functionsSdk.httpsCallable(functions, "authorizeMiniExpertUpload")({ expertId: cleanText(expertId, 80) });
+        const materialId = cleanText(authResult?.data?.uploadId, 80);
+        if (!materialId) throw new Error("Não foi possível autorizar o upload.");
+        const safeName = String(file.name || "material").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
+        const id = cleanText(expertId, 80), quarantinePath = `quarantine/mini-experts/${id}/${cachedIdentity.id}/${materialId}_${safeName}`;
+        const finalPath = `mini-experts/${id}/materials/${materialId}_${safeName}`;
+        await storageSdk.uploadBytes(storageSdk.ref(storage, quarantinePath), file, {
+          contentType: file.type,
+          customMetadata: {
+            uploadedBy: cachedIdentity.id,
+            uploadId: materialId,
+            targetType: "mini-expert",
+            targetScope: "private",
+            resourceId: id,
+            originalName: safeName,
+            scanStatus: "pending",
+          },
+        });
+        return { id: materialId, name: cleanText(file.name, 180), path: finalPath, contentType: file.type, size: file.size, scanStatus: "pending" };
       },
     };
   }

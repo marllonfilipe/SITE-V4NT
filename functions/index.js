@@ -2,10 +2,13 @@ import crypto from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./payment-policy.js";
+import { inspectUpload, quarantineContract } from "./upload-security.js";
 
 initializeApp();
 const db = getFirestore();
@@ -15,6 +18,8 @@ const mercadoPagoAccessToken = defineSecret("MERCADO_PAGO_ACCESS_TOKEN");
 const mercadoPagoWebhookSecret = defineSecret("MERCADO_PAGO_WEBHOOK_SECRET");
 const resendApiKey = defineSecret("RESEND_API_KEY");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
+const malwareScannerUrl = defineSecret("MALWARE_SCANNER_URL");
+const malwareScannerToken = defineSecret("MALWARE_SCANNER_TOKEN");
 const appBaseUrl = defineString("APP_BASE_URL", { default: "https://example.invalid" });
 const webhookUrl = defineString("MERCADO_PAGO_WEBHOOK_URL", { default: "https://example.invalid/webhook" });
 const emailFrom = defineString("EMAIL_FROM", { default: "VANT Academy <academy@example.invalid>" });
@@ -75,6 +80,149 @@ async function hasCourseAccess(uid, courseId) {
   const plan = subscription.data(), expiry = plan?.expiresAt?.toMillis?.() || 0;
   return subscription.exists && plan.status === "active" && expiry > Date.now() && Array.isArray(plan.courseIds) && plan.courseIds.map(String).includes(String(courseId));
 }
+
+async function authorizedQuarantineActor(contract) {
+  if (["course", "mini-expert"].includes(contract.targetType)) {
+    const user = await getAuth().getUser(contract.uploadedBy);
+    return user.customClaims?.admin === true && user.disabled !== true;
+  }
+  const [expert, entitlement] = await Promise.all([
+    db.doc(`miniExperts/${contract.resourceId}`).get(),
+    db.doc(`users/${contract.uploadedBy}/expertEntitlements/${contract.resourceId}`).get(),
+  ]);
+  return expert.exists && expert.data()?.status === "published"
+    && entitlement.exists && entitlement.data()?.active === true
+    && await hasCourseAccess(contract.uploadedBy, String(expert.data()?.courseId || ""));
+}
+
+async function scanForMalware(buffer, contract, inspection) {
+  const scannerUrl = String(malwareScannerUrl.value() || "");
+  if (!/^https:\/\//i.test(scannerUrl)) throw new Error("Malware scanner is not configured");
+  const response = await fetch(scannerUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${malwareScannerToken.value()}`,
+      "Content-Type": "application/octet-stream",
+      "X-Content-SHA256": inspection.sha256,
+      "X-Upload-Id": contract.uploadId,
+    },
+    body: buffer,
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) throw new Error("Malware scanner unavailable");
+  const result = await response.json();
+  return {
+    clean: result?.clean === true,
+    engine: cleanText(result?.engine, 80) || "external",
+    signature: cleanText(result?.signature, 160),
+  };
+}
+
+async function rejectQuarantinedUpload(source, auditRef, contract, details) {
+  await source.delete({ ignoreNotFound: true });
+  await auditRef.set({
+    uploadId: contract.uploadId, actorUid: contract.uploadedBy, targetType: contract.targetType,
+    resourceId: contract.resourceId, action: "upload_scan", result: "rejected", ...details,
+    updatedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+}
+
+export const scanMarketplaceUpload = onObjectFinalized({
+  region: REGION,
+  memory: "1GiB",
+  timeoutSeconds: 540,
+  maxInstances: 10,
+  secrets: [malwareScannerUrl, malwareScannerToken],
+}, async (event) => {
+  const object = event.data, path = String(object.name || "");
+  if (!path.startsWith("quarantine/")) return;
+  const metadata = object.metadata || {};
+  let contract;
+  try { contract = quarantineContract(path, metadata); } catch {
+    const source = getStorage().bucket(object.bucket).file(path);
+    await source.delete({ ignoreNotFound: true });
+    return;
+  }
+  const auditRef = db.doc(`uploadAudits/${contract.uploadId}`), previous = await auditRef.get();
+  if (["clean", "rejected"].includes(previous.data()?.result)) return;
+  const source = getStorage().bucket(object.bucket).file(path), size = Number(object.size || 0);
+  const maxSize = contract.targetType === "course" ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
+  let authorized = false;
+  try { authorized = await authorizedQuarantineActor(contract); } catch { authorized = false; }
+  if (size <= 0 || size > maxSize || !authorized) {
+    await rejectQuarantinedUpload(source, auditRef, contract, { reason: "invalid_size_or_authorization", declaredMime: cleanText(object.contentType, 120), size });
+    return;
+  }
+  const [buffer] = await source.download();
+  const inspection = await inspectUpload(buffer, String(object.contentType || ""), contract.targetType);
+  if (!inspection.accepted) {
+    await rejectQuarantinedUpload(source, auditRef, contract, { reason: inspection.reason, declaredMime: cleanText(object.contentType, 120), detectedMime: inspection.detectedMime || "unknown", size });
+    return;
+  }
+  let malware;
+  try { malware = await scanForMalware(buffer, contract, inspection); } catch (error) {
+    await auditRef.set({
+      uploadId: contract.uploadId, actorUid: contract.uploadedBy, targetType: contract.targetType,
+      resourceId: contract.resourceId, action: "upload_scan", result: "quarantined",
+      reason: "scanner_unavailable", declaredMime: cleanText(object.contentType, 120), detectedMime: inspection.detectedMime,
+      sha256: inspection.sha256, size, updatedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    throw error;
+  }
+  if (!malware.clean) {
+    await rejectQuarantinedUpload(source, auditRef, contract, {
+      reason: "malware_detected", scanner: malware.engine, signature: malware.signature,
+      declaredMime: cleanText(object.contentType, 120), detectedMime: inspection.detectedMime, sha256: inspection.sha256, size,
+    });
+    return;
+  }
+  const target = getStorage().bucket(object.bucket).file(contract.targetPath);
+  await source.copy(target, { metadata: {
+    contentType: inspection.detectedMime,
+    cacheControl: "private, no-store, max-age=0",
+    contentDisposition: `attachment; filename="${contract.originalName}"`,
+    metadata: {
+      scanStatus: "clean", uploadId: contract.uploadId, targetType: contract.targetType,
+      resourceId: contract.resourceId, uploadedBy: contract.uploadedBy, sha256: inspection.sha256,
+      scanner: malware.engine,
+    },
+  } });
+  await source.delete({ ignoreNotFound: true });
+  await auditRef.set({
+    uploadId: contract.uploadId, actorUid: contract.uploadedBy, targetType: contract.targetType,
+    resourceId: contract.resourceId, action: "upload_scan", result: "clean", targetPath: contract.targetPath,
+    declaredMime: cleanText(object.contentType, 120), detectedMime: inspection.detectedMime, sha256: inspection.sha256,
+    scanner: malware.engine, size, updatedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+});
+
+export const authorizeMiniExpertUpload = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || "");
+  if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
+  await enforceOperationRate(uid, "upload", 10, 60 * 60 * 1000);
+  return { uploadId: crypto.randomUUID(), expertId, uid };
+});
+
+export const createMentorMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), courseId = String(request.data?.courseId || ""), text = cleanText(request.data?.text, 1200);
+  if (!validId(courseId) || !text) throw new HttpsError("invalid-argument", "Mensagem inválida.");
+  await enforceOperationRate(uid, "mentor", 30, 60 * 60 * 1000);
+  if (!(await hasCourseAccess(uid, courseId))) throw new HttpsError("permission-denied", "Acesso à mentoria não autorizado.");
+  const ref = db.collection(`users/${uid}/mentorMessages`).doc();
+  await ref.create({ courseId, role: "student", text, createdAt: FieldValue.serverTimestamp() });
+  return { id: ref.id, courseId: Number(courseId), role: "student", text, createdAt: new Date().toISOString() };
+});
+
+export const createMentorRequest = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), courseId = String(request.data?.courseId || ""), date = cleanText(request.data?.date, 10), period = cleanText(request.data?.period, 10), topic = cleanText(request.data?.topic, 280);
+  if (!validId(courseId) || !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(date) || !["manha", "tarde", "noite"].includes(period) || !topic) throw new HttpsError("invalid-argument", "Solicitação de mentoria inválida.");
+  if (date <= new Date().toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Escolha uma data futura.");
+  await enforceOperationRate(uid, "mentor-request", 5, 24 * 60 * 60 * 1000);
+  if (!(await hasCourseAccess(uid, courseId))) throw new HttpsError("permission-denied", "Acesso à mentoria não autorizado.");
+  const ref = db.collection(`users/${uid}/mentorRequests`).doc();
+  await ref.create({ courseId, date, period, topic, status: "requested", createdAt: FieldValue.serverTimestamp() });
+  return { id: ref.id, courseId: Number(courseId), date, period, topic, status: "requested", createdAt: new Date().toISOString() };
+});
 
 async function enforceCheckoutRate(uid) {
   const ref = db.doc(`rateLimits/checkout_${uid}`), now = Date.now(), windowMs = 5 * 60 * 1000;
@@ -664,6 +812,18 @@ function validateExpertDraft(raw) {
   };
 }
 
+async function requireCleanExpertMaterials(expertId, materials) {
+  if (!materials.length) return;
+  const snapshots = await db.getAll(...materials.map((material) => db.doc(`uploadAudits/${material.id}`)));
+  for (let index = 0; index < materials.length; index += 1) {
+    const audit = snapshots[index].data(), material = materials[index];
+    if (!snapshots[index].exists || audit?.result !== "clean" || audit?.targetType !== "mini-expert"
+      || audit?.resourceId !== expertId || audit?.targetPath !== material.path || !audit?.sha256) {
+      throw new HttpsError("failed-precondition", `O material ${material.name || material.id} ainda não foi aprovado pela verificação de segurança.`);
+    }
+  }
+}
+
 function validateSharedAdminState(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new HttpsError("invalid-argument", "Estado administrativo inválido.");
   const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity"];
@@ -726,6 +886,7 @@ export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true,
   const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
   if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");
   const draft = validateExpertDraft(draftSnapshot.data()), course = await db.doc(`catalog/${draft.courseId}`).get();
+  await requireCleanExpertMaterials(expertId, draft.materials);
   if (!course.exists || course.data()?.published !== true) throw new HttpsError("failed-precondition", "A mentoria vinculada precisa estar publicada.");
   if (!draft.approvedKnowledge.length) throw new HttpsError("failed-precondition", "Aprove ao menos um bloco de conhecimento antes de publicar.");
   if (draft.priceCents <= 0 || draft.bundlePriceCents <= 0) throw new HttpsError("failed-precondition", "Configure os preços individual e do pacote.");

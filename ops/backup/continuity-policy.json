@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "environments": ["development", "staging", "production"],
+  "firestore": { "method": "scheduled export to a versioned, access-controlled Cloud Storage bucket", "retentionDays": 35, "rpoMinutes": 60, "rtoMinutes": 240 },
+  "storage": { "method": "bucket object versioning with retention and lifecycle protection", "retentionDays": 35, "rpoMinutes": 60, "rtoMinutes": 240 },
+  "payments": { "reconciliationSource": "Mercado Pago API/webhooks plus orders and paymentEvents", "reconciliationWindowDays": 7 },
+  "restoreOrder": ["freeze privileged writes", "restore Firestore export into an isolated recovery project", "restore required Storage object versions", "reconcile paymentEvents and orders against the provider", "run authentication, rules, access and checkout tests", "approve and resume writes"],
+  "incidentProcedure": ["declare the incident and assign an owner", "preserve auditLogs, operationalAlerts and provider evidence", "contain access or integrations without deleting evidence", "recover in an isolated environment", "reconcile financial state before releasing access", "document the timeline and corrective actions"],
+  "verification": { "frequency": "monthly", "requiredArtifacts": ["backupManifest", "restoreEvidence", "reconciliationReport"] }
+}

@@ -3,7 +3,7 @@
  * External providers are injected so the scheduler remains a thin adapter and
  * no notification logic is duplicated across callable functions.
  */
-export function createAutomationRunner({ db, FieldValue, secrets }) {
+export function createAutomationRunner({ db, FieldValue, secrets, audit = null }) {
   const { resendApiKey, whatsappAccessToken, emailFrom, appBaseUrl, whatsappPhoneId, whatsappGraphVersion } = secrets;
 
   async function sendEmail(user) {
@@ -47,9 +47,11 @@ export function createAutomationRunner({ db, FieldValue, secrets }) {
         const emailSent = event.channels?.includes("email") ? await sendEmail(user) : false;
         const whatsappSent = event.channels?.includes("whatsapp") ? await sendWhatsApp(user) : false;
         await eventSnapshot.ref.set({ status: "processed", emailSent, whatsappSent, processedAt: FieldValue.serverTimestamp() }, { merge: true });
-      } catch {
+        await audit?.record({ actorUid: event.uid || "system", actorRole: "system", action: "automation.dispatch", resource: eventSnapshot.id, result: "success", metadata: { emailSent, whatsappSent } });
+      } catch (error) {
         const attempts = Number(event.attempts || 0) + 1;
         await eventSnapshot.ref.set({ status: attempts >= 5 ? "failed" : "queued", attempts, lastAttemptAt: FieldValue.serverTimestamp() }, { merge: true });
+        await audit?.record({ actorUid: event.uid || "system", actorRole: "system", action: "automation.dispatch", resource: eventSnapshot.id, result: attempts >= 5 ? "failed" : "unavailable", metadata: { attempts, error: error?.message } });
       }
     }
   };

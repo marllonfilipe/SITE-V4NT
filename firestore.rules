@@ -189,6 +189,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /auditLogs/{logId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /operationalAlerts/{alertId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
     match /subscriptionPlans/{planId} {
       allow read: if resource.data.active == true || admin();
       allow write: if false;

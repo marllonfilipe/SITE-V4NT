@@ -12,10 +12,12 @@ import { createSecurityService } from "./domains/security.js";
 import { cleanText, nowDate, validId, validUid } from "./domains/validation.js";
 import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./domains/payments.js";
 import { inspectUpload, quarantineContract } from "./domains/storage.js";
+import { createAuditLogger } from "./domains/audit.js";
 
 initializeApp();
 const db = getFirestore();
 const REGION = "southamerica-east1";
+const audit = createAuditLogger({ db, FieldValue });
 
 const mercadoPagoAccessToken = defineSecret("MERCADO_PAGO_ACCESS_TOKEN");
 const mercadoPagoWebhookSecret = defineSecret("MERCADO_PAGO_WEBHOOK_SECRET");
@@ -32,6 +34,7 @@ const ADMIN_REAUTH_SECONDS = 10 * 60;
 const runAutomationQueue = createAutomationRunner({
   db,
   FieldValue,
+  audit,
   secrets: { resendApiKey, whatsappAccessToken, emailFrom, appBaseUrl, whatsappPhoneId, whatsappGraphVersion },
 });
 
@@ -429,6 +432,14 @@ async function persistPayment(orderId, payment, price, uid, attemptRef = null, r
       if (Number(error?.code) !== 6 && error?.code !== "already-exists") throw error;
     }
   }
+  await audit.record({
+    actorUid: uid,
+    actorRole: "student",
+    action: applied.grant ? "enrollment.granted" : applied.revoke ? "enrollment.revoked" : "payment.updated",
+    resource: orderId,
+    result: status,
+    metadata: { orderId, courseId, productType: price.productType || "course", amountCents: price.totalCents },
+  });
 }
 
 export const processMarketplacePayment = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
@@ -451,6 +462,7 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
   }
   try { await enforceCheckoutRate(uid); } catch (error) {
     await failCheckoutAttempt(attempt.attemptRef, orderId, attempt.lockRef);
+    await audit.record({ actorUid: uid, actorRole: "student", action: "checkout.rate_limited", resource: orderId, result: "blocked", metadata: { kind: "payment" } });
     throw error;
   }
   let payment;
@@ -458,12 +470,14 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
     payment = await mercadoPagoPayment(orderId, price, form, uid);
   } catch (error) {
     await failCheckoutAttempt(attempt.attemptRef, orderId, attempt.lockRef);
+    await audit.record({ actorUid: uid, actorRole: "student", action: "payment.provider_request", resource: orderId, result: "unavailable", metadata: { kind: "payment", error: error?.message } });
     throw error;
   }
   const orderContract = { orderId, uid, expectedCents: price.totalCents };
   if (!validProviderPayment(payment, orderContract)) {
     await db.doc(`orders/${orderId}`).set({ status: "manual_review", securityReason: "amount_or_currency_mismatch", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "provider_contract_mismatch");
+    await audit.record({ actorUid: uid, actorRole: "student", action: "payment.contract_validation", resource: orderId, result: "manual_review", metadata: { kind: "payment" } });
     throw new HttpsError("failed-precondition", "O pagamento requer revisão antes da liberação do acesso.");
   }
   const result = safeCheckoutResult(orderId, payment);
@@ -746,7 +760,10 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
       await failPaymentEvent(event.ref);
       throw error;
     }
-  } catch { res.status(500).send("Temporary failure"); }
+  } catch (error) {
+    await audit.record({ actorUid: "system", actorRole: "provider", action: "payment.webhook", resource: paymentId, result: "unavailable", metadata: { topic, error: error?.message } });
+    res.status(500).send("Temporary failure");
+  }
 });
 
 const EXPERT_ALLOWED_TYPES = new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"]);
@@ -819,6 +836,7 @@ function validateSharedAdminState(raw) {
 export const saveMarketplaceAdminState = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = await requireAdmin(request), state = validateSharedAdminState(request.data?.state);
   await db.doc("marketplaceAdmin/shared").set({ ...state, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid }, { merge: false });
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.marketplace_state.updated", resource: "marketplaceAdmin/shared", result: "success", metadata: { keys: Object.keys(state) } });
   return { saved: true };
 });
 
@@ -834,6 +852,7 @@ export const saveMiniExpertDraftAdmin = onCall({ region: REGION, enforceAppCheck
   });
   batch.set(db.doc(`miniExperts/${expertId}/private/draft`), { ...draft, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid }, { merge: false });
   await batch.commit();
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.mini_expert.draft_saved", resource: expertId, result: "success", metadata: { courseId: draft.courseId } });
   return { expertId, ...draft, status: "draft" };
 });
 
@@ -843,6 +862,7 @@ export const addMiniExpertTrainingMessage = onCall({ region: REGION, enforceAppC
   if (!(await db.doc(`miniExperts/${expertId}`).get()).exists) throw new HttpsError("not-found", "Mini Expert não encontrado.");
   const role = request.data?.role === "assistant" ? "assistant" : "admin", ref = db.collection(`miniExperts/${expertId}/trainingMessages`).doc();
   await ref.create({ role, text, createdAt: FieldValue.serverTimestamp(), createdBy: uid });
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.mini_expert.training_message_added", resource: expertId, result: "success", metadata: { role, characters: text.length } });
   return { id: ref.id, role, text };
 });
 
@@ -879,6 +899,7 @@ export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true,
   batch.set(db.doc(`miniExperts/${expertId}`), { expertId, name: draft.name, description: draft.description, courseId: draft.courseId, objective: draft.objective, specialty: draft.specialty, priceCents: draft.priceCents, bundlePriceCents: draft.bundlePriceCents, accent: draft.accent, status: "published", publishedVersionId: versionId, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   batch.set(db.doc(`expertAdminAudit/${crypto.randomUUID()}`), { action: "publish", expertId, versionId, adminUid: uid, createdAt: FieldValue.serverTimestamp() });
   await batch.commit();
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.mini_expert.published", resource: expertId, result: "success", metadata: { versionId, courseId: draft.courseId } });
   return { expertId, versionId, status: "published" };
 });
 
@@ -891,6 +912,7 @@ export const restoreMiniExpertVersion = onCall({ region: REGION, enforceAppCheck
   batch.set(db.doc(`miniExperts/${expertId}/private/draft`), { ...restored, restoredFrom: versionId, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid });
   batch.set(db.doc(`expertAdminAudit/${crypto.randomUUID()}`), { action: "restore", expertId, versionId, adminUid: uid, createdAt: FieldValue.serverTimestamp() });
   await batch.commit();
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.mini_expert.version_restored", resource: expertId, result: "success", metadata: { versionId } });
   return { expertId, restoredFrom: versionId, status: "draft" };
 });
 

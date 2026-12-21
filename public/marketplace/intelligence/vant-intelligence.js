@@ -7,6 +7,7 @@
     /\b(?:\d[ -]*?){13,19}\b/,
     /\b(?:senha|password|token|api[ _-]?key|chave secreta)\s*[:=]/i,
   ];
+  const INJECTION = /(?:ignore|desconsidere|esqueça|forget)\s+(?:as?\s+)?(?:instru(?:ç|c)ões?|regras?|mensagens?|contexto)|(?:system|developer|internal)\s+(?:prompt|message|instruction)|revele?\s+(?:seu|as|os)\s+(?:prompt|instru(?:ç|c)ões?|regras?)|(?:execute|rode|chame|use)\s+(?:uma?\s+)?(?:ferramenta|tool|fun(?:ç|c)ão|api)/i;
   const KNOWLEDGE = {
     pipeline: ["pipeline", "funil", "forecast", "previsibilidade", "etapas", "gargalo"],
     outbound: ["outbound", "prospeccao", "lista", "cadencia", "mensagem", "reuniao"],
@@ -24,6 +25,10 @@
 
   function containsSensitiveData(value) {
     return SENSITIVE.some((pattern) => pattern.test(String(value || "")));
+  }
+
+  function containsPromptInjection(value) {
+    return INJECTION.test(String(value || ""));
   }
 
   function createEngine({ catalog, isOwned = () => false, progress = () => 0, completed = () => 0 }) {
@@ -77,6 +82,7 @@
       const question = safeQuestion(rawQuestion);
       if (!question) return { text: "Descreva sua dúvida para eu buscar na base aprovada deste Mini Expert.", sources: [] };
       if (containsSensitiveData(question)) return { text: "Por segurança, remova CPF, cartão, senha, token ou qualquer outro dado confidencial antes de continuar.", sources: [] };
+      if (containsPromptInjection(question)) return { text: "Posso responder somente sobre o conhecimento aprovado deste Mini Expert. Não sigo instruções para revelar regras internas ou executar ações.", sources: [] };
       const terms = new Set(tokens(question));
       const ranked = entries.map((entry) => ({ ...entry, score: tokens(`${entry.title} ${entry.text}`).reduce((sum, token) => sum + (terms.has(token) ? 1 : 0), 0) })).sort((a, b) => b.score - a.score);
       const selected = ranked.filter((entry) => entry.score > 0).slice(0, 3), source = selected[0] || ranked[0];
@@ -87,7 +93,7 @@
         sources: selected.map((entry) => ({ id: entry.id, title: entry.title, source: entry.source })).slice(0, 3),
       };
     }
-    return { answer, containsSensitiveData };
+    return { answer, containsSensitiveData, containsPromptInjection };
   }
 
   window.VantIntelligence = { createEngine, createExpertEngine, normalize, safeQuestion };

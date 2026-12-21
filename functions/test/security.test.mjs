@@ -116,3 +116,23 @@ test("abuse controls cover App Check, admin actions, uploads and mentor operatio
   assert.match(source, /createMentorRequest/);
   assert.match(source, /enforceOperationRate\(uid, "mentor-request", 5/);
 });
+
+test("Mini Expert security isolates knowledge and limits prompt injection and usage", () => {
+  assert.match(source, /chatMiniExpert/);
+  assert.match(source, /expertEntitlements/);
+  assert.match(source, /expertConversations/);
+  assert.match(source, /expertUsage/);
+  assert.match(source, /expertAudit/);
+  assert.match(source, /promptInjection/);
+  assert.match(source, /approved === true/);
+  assert.match(source, /limite diário de uso deste Mini Expert/);
+  assert.match(source, /enforceOperationRate\(uid, "expert-message", 20/);
+});
+
+test("infrastructure secrets are declared for Secret Manager and never returned to clients", () => {
+  assert.match(source, /defineSecret\("MERCADO_PAGO_ACCESS_TOKEN"\)/);
+  assert.match(source, /defineSecret\("MERCADO_PAGO_WEBHOOK_SECRET"\)/);
+  assert.match(source, /defineSecret\("RESEND_API_KEY"\)/);
+  assert.match(source, /defineSecret\("WHATSAPP_ACCESS_TOKEN"\)/);
+  assert.doesNotMatch(source, /process\.env\.[A-Z0-9_]+\s*\|\|\s*["'][^"']+["']/);
+});

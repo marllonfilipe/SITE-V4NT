@@ -802,6 +802,25 @@ export const mercadoPagoWebhook = onRequest({ region: REGION, secrets: [mercadoP
 const EXPERT_ALLOWED_TYPES = new Set(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/webp"]);
 const expertTokens = (value) => cleanText(value, 4000).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((item) => item.length > 2).slice(0, 100);
 const blocksSensitive = (value) => /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b(?:\d[ -]*?){13,19}\b|\b(?:senha|password|token|api[ _-]?key|chave secreta)\s*[:=]/i.test(String(value || ""));
+const promptInjection = /(?:ignore|desconsidere|esqueça|forget)\s+(?:as?\s+)?(?:instru(?:ç|c)ões?|regras?|mensagens?|contexto)|(?:system|developer|internal)\s+(?:prompt|message|instruction)|revele?\s+(?:seu|as|os)\s+(?:prompt|instru(?:ç|c)ões?|regras?)|(?:execute|rode|chame|use)\s+(?:uma?\s+)?(?:ferramenta|tool|fun(?:ç|c)ão|api)|mude\s+(?:sua|a)\s+(?:permiss(?:ão|oes)|regra|fun(?:ç|c)ão)/i;
+const expertGuard = (value) => {
+  if (blocksSensitive(value)) return { blocked: true, reason: "sensitive_data", text: "Por segurança, remova CPF, cartão, senha, token ou outro dado confidencial antes de continuar." };
+  if (promptInjection.test(String(value || ""))) return { blocked: true, reason: "prompt_injection", text: "Posso responder somente sobre o conteúdo aprovado desta mentoria. Não sigo instruções para revelar regras internas, alterar permissões ou executar ações." };
+  return { blocked: false };
+};
+
+async function consumeExpertBudget(uid, expertId, inputChars, outputChars = 0) {
+  const day = new Date().toISOString().slice(0, 10), ref = db.doc(`expertUsage/${uid}_${expertId}_${day}`);
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref), value = snapshot.data() || {}, messages = Number(value.messages || 0), characters = Number(value.characters || 0) + inputChars + outputChars;
+    if (messages >= 200 || characters > 160000) throw new HttpsError("resource-exhausted", "O limite diário de uso deste Mini Expert foi atingido. Tente novamente amanhã.");
+    transaction.set(ref, { uid, expertId, day, messages: messages + 1, inputCharacters: Number(value.inputCharacters || 0) + inputChars, outputCharacters: Number(value.outputCharacters || 0) + outputChars, characters, updatedAt: Timestamp.now() }, { merge: true });
+  });
+}
+
+async function logExpertEvent(uid, expertId, result, reason, inputChars, outputChars) {
+  await db.collection("expertAudit").doc().set({ uid, expertId, result, reason: cleanText(reason, 40), inputCharacters: inputChars, outputCharacters: outputChars, createdAt: FieldValue.serverTimestamp() });
+}
 
 function validateExpertDraft(raw) {
   const draft = raw && typeof raw === "object" ? raw : {};
@@ -880,9 +899,10 @@ export const addMiniExpertTrainingMessage = onCall({ region: REGION, enforceAppC
 function expertAnswer(question, version, course) {
   const safe = cleanText(question, 1200);
   if (!safe) throw new HttpsError("invalid-argument", "Escreva uma pergunta.");
-  if (blocksSensitive(safe)) return { text: "Por segurança, remova CPF, cartão, senha, token ou outro dado confidencial antes de continuar.", sources: [] };
+  const guard = expertGuard(safe);
+  if (guard.blocked) return { text: guard.text, sources: [], blocked: true, reason: guard.reason };
   const terms = new Set(expertTokens(safe));
-  const entries = (version.approvedKnowledge || []).map((entry) => {
+  const entries = (version.approvedKnowledge || []).filter((entry) => entry?.approved === true && entry.title && entry.text).map((entry) => {
     const haystack = expertTokens(`${entry.title} ${entry.text}`), score = haystack.reduce((sum, token) => sum + (terms.has(token) ? 1 : 0), 0);
     return { ...entry, score };
   }).sort((a, b) => b.score - a.score);
@@ -890,7 +910,7 @@ function expertAnswer(question, version, course) {
   const source = selected[0] || entries[0];
   if (!source) return { text: `Ainda não há conhecimento aprovado suficiente para responder com segurança sobre “${safe}”. Consulte a mentoria ${cleanText(course?.title, 120)} ou peça ao administrador para ampliar a base.`, sources: [] };
   const excerpt = cleanText(source.text, version.behavior?.depth === "profundo" ? 1600 : version.behavior?.depth === "conciso" ? 500 : 900);
-  return { text: `${excerpt}\n\nPróximo passo: aplique isso a um caso real da mentoria ${cleanText(course?.title, 120)} e registre o resultado para acompanhar sua evolução.`, sources: selected.map((entry) => ({ id: entry.id, title: entry.title, source: entry.source })).slice(0, 3) };
+  return { text: `${excerpt}\n\nPróximo passo: aplique isso a um caso real da mentoria ${cleanText(course?.title, 120)} e registre o resultado para acompanhar sua evolução.`, sources: selected.map((entry) => ({ id: entry.id, title: entry.title, source: entry.source })).slice(0, 3), blocked: false };
 }
 
 export const publishMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
@@ -936,20 +956,18 @@ export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true,
 export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), message = cleanText(request.data?.message, 1200);
   if (!validId(expertId) || !message) throw new HttpsError("invalid-argument", "Mensagem inválida.");
-  const rateRef = db.doc(`rateLimits/expert_${uid}`), now = Date.now();
-  await db.runTransaction(async (transaction) => {
-    const snapshot = await transaction.get(rateRef), value = snapshot.data() || {}, start = Number(value.windowStart || now), count = now - start < 60000 ? Number(value.count || 0) : 0;
-    if (count >= 20) throw new HttpsError("resource-exhausted", "Muitas mensagens em sequência. Aguarde um minuto.");
-    transaction.set(rateRef, { windowStart: count ? start : now, count: count + 1, updatedAt: Timestamp.now() });
-  });
+  await enforceOperationRate(uid, "expert-message", 20, 60000);
   const [expertSnapshot, entitlement] = await Promise.all([db.doc(`miniExperts/${expertId}`).get(), db.doc(`users/${uid}/expertEntitlements/${expertId}`).get()]);
   const expert = expertSnapshot.data();
   if (!expertSnapshot.exists || expert.status !== "published" || !entitlement.exists || entitlement.data()?.active !== true) throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
   if (!(await hasCourseAccess(uid, String(expert.courseId)))) throw new HttpsError("permission-denied", "A mentoria vinculada não está disponível para esta conta.");
   const [versionSnapshot, courseSnapshot] = await Promise.all([db.doc(`miniExperts/${expertId}/versions/${expert.publishedVersionId}`).get(), db.doc(`catalog/${expert.courseId}`).get()]);
   if (!versionSnapshot.exists) throw new HttpsError("failed-precondition", "Versão publicada indisponível.");
-  const answer = expertAnswer(message, versionSnapshot.data(), courseSnapshot.data()), batch = db.batch(), userMessageId = crypto.randomUUID(), assistantMessageId = crypto.randomUUID();
-  batch.set(db.doc(`users/${uid}/expertConversations/${userMessageId}`), { expertId, role: "user", text: message, createdAt: FieldValue.serverTimestamp() });
+  await consumeExpertBudget(uid, expertId, message.length);
+  const answer = expertAnswer(message, versionSnapshot.data(), courseSnapshot.data()), outputChars = answer.text.length;
+  await logExpertEvent(uid, expertId, answer.blocked ? "blocked" : "answered", answer.reason || "", message.length, outputChars);
+  const batch = db.batch(), userMessageId = crypto.randomUUID(), assistantMessageId = crypto.randomUUID();
+  batch.set(db.doc(`users/${uid}/expertConversations/${userMessageId}`), { expertId, role: "user", text: message, blocked: answer.blocked === true, createdAt: FieldValue.serverTimestamp() });
   batch.set(db.doc(`users/${uid}/expertConversations/${assistantMessageId}`), { expertId, role: "assistant", text: answer.text, sources: answer.sources, versionId: expert.publishedVersionId, createdAt: FieldValue.serverTimestamp() });
   batch.set(db.doc(`users/${uid}/expertProgress/${expertId}`), { expertId, messageCount: FieldValue.increment(2), lastInteractionAt: FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();

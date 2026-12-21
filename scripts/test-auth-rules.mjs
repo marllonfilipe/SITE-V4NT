@@ -56,7 +56,7 @@ assert.equal((await firestore("catalog?documentId=blocked-admin-client", { auth:
 
 const mentorMessage = { fields: { courseId: { stringValue: "course-1" }, role: { stringValue: "mentor" }, text: { stringValue: "Mensagem validada" }, createdAt: { timestampValue: new Date().toISOString() } } };
 assert.equal((await firestore("users/student-a/mentorMessages?documentId=blocked-stale-admin", { auth: staleAdmin, method: "POST", body: mentorMessage })).status, 403, "stale admin session wrote a mentor message");
-assert.equal((await firestore("users/student-a/mentorMessages?documentId=allowed-recent-admin", { auth: adminWithMfa, method: "POST", body: mentorMessage })).status, 200, "recent MFA admin could not perform a bounded non-financial write");
+assert.equal((await firestore("users/student-a/mentorMessages?documentId=blocked-recent-admin", { auth: adminWithMfa, method: "POST", body: mentorMessage })).status, 403, "admin browser bypassed mentor message backend");
 
 const profile = { fields: { name: { stringValue: "Student A" }, email: { stringValue: "student-a@example.test" }, createdAt: { timestampValue: new Date().toISOString() }, updatedAt: { timestampValue: new Date().toISOString() } } };
 assert.equal((await firestore("users?documentId=student-a", { auth: common, method: "POST", body: profile })).status, 200, "owner could not create profile");

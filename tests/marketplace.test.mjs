@@ -96,7 +96,7 @@ test("ships default-deny data rules and keeps secrets out of public runtime", as
   assert.match(rules, /allow read, write: if false/);
   assert.match(rules, /enrollments\/\$\(courseId\)/);
   assert.match(rules, /mentorMessages\/\{messageId\}/);
-  assert.match(rules, /request\.resource\.data\.role == 'student'/);
+  assert.match(rules, /match \/mentorMessages\/\{messageId\}/);
   assert.match(rules, /subscriptions\/\{subscriptionId\}/);
   assert.match(rules, /allow write: if false/);
   assert.match(storage, /firestore\.exists/);

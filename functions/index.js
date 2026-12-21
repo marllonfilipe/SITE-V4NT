@@ -62,10 +62,23 @@ async function verifyRequestSession(request, { admin = false, recent = false } =
 }
 
 async function requireAdmin(request) {
-  return verifyRequestSession(request, { admin: true, recent: true });
+  const identity = await verifyRequestSession(request, { admin: true, recent: true });
+  await enforceOperationRate(identity.uid, "admin", 30, 60 * 1000);
+  return identity;
 }
 
-export const validateMarketplaceSession = onCall({ region: REGION }, async (request) => {
+async function enforceOperationRate(uid, operation, limit, windowMs) {
+  const safeOperation = String(operation || "operation").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const ref = db.doc(`rateLimits/${safeOperation}_${uid}`), now = Date.now();
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref), data = snapshot.data() || {};
+    const start = Number(data.windowStart || now), count = now - start < windowMs ? Number(data.count || 0) : 0;
+    if (count >= limit) throw new HttpsError("resource-exhausted", "Muitas solicitações. Aguarde antes de tentar novamente.");
+    transaction.set(ref, { windowStart: count ? start : now, count: count + 1, updatedAt: Timestamp.now() }, { merge: true });
+  });
+}
+
+export const validateMarketplaceSession = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   const { uid, email, decoded } = await verifyRequestSession(request);
   if (decoded.admin === true && !decoded.firebase?.sign_in_second_factor) throw new HttpsError("permission-denied", "O segundo fator é obrigatório para administradores.");
   return { uid, email, role: decoded.admin === true ? "admin" : "aluno", emailVerified: true, mfa: Boolean(decoded.firebase?.sign_in_second_factor) };

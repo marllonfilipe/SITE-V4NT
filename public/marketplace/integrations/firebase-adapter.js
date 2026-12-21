@@ -12,6 +12,15 @@
     let cachedIdentity = null;
     let servicePromise;
 
+    function authThrottle(operation, limit, windowMs) {
+      const key = `${namespace}:auth-throttle:${operation}`;
+      let state = null;
+      try { state = JSON.parse(sessionStorage.getItem(key) || "null"); } catch { state = null; }
+      const now = Date.now(), count = state && now - Number(state.start || 0) < windowMs ? Number(state.count || 0) : 0;
+      if (count >= limit) throw new Error("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+      sessionStorage.setItem(key, JSON.stringify({ start: count ? Number(state.start) : now, count: count + 1 }));
+    }
+
     function requestChallenge({ title, description, label, type = "text", autocomplete = "one-time-code", value = "" }) {
       const dialog = document.getElementById("auth-challenge");
       const form = document.getElementById("auth-challenge-form");
@@ -255,6 +264,7 @@
     return {
       provider: "firebase",
       async signUp({ name, email, password }) {
+        authThrottle("signup", 3, 15 * 60 * 1000);
         const { auth, authSdk } = await services();
         const result = await authSdk.createUserWithEmailAndPassword(auth, String(email).trim(), password);
         await authSdk.updateProfile(result.user, { displayName: cleanText(name, 120) });
@@ -265,6 +275,7 @@
         throw new Error("Conta criada. Confirme o e-mail enviado antes de entrar.");
       },
       async signIn({ email, password, requestedRole = "aluno" }) {
+        authThrottle("signin", 5, 60 * 1000);
         const { auth, authSdk } = await services();
         const result = await signInOperation(({ auth: activeAuth, authSdk: activeSdk }) => activeSdk.signInWithEmailAndPassword(activeAuth, String(email).trim(), password));
         const identity = await identityFor(result.user);
@@ -279,6 +290,7 @@
         }
       },
       async signInWithGoogle({ requestedRole = "aluno" } = {}) {
+        authThrottle("signin", 5, 60 * 1000);
         if (appConfig.google?.enabled === false) throw new Error("Login com Google desativado neste ambiente.");
         const { auth, authSdk } = await services();
         const provider = new authSdk.GoogleAuthProvider();
@@ -296,6 +308,7 @@
         }
       },
       async sendPasswordReset(email) {
+        authThrottle("password-reset", 3, 15 * 60 * 1000);
         const normalized = String(email || "").trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(normalized)) throw new Error("Digite seu e-mail para recuperar a senha.");
         const { auth, authSdk } = await services();
@@ -479,21 +492,16 @@
         };
       },
       async createMentorMessage(input) {
-        const firebaseUser = await currentUser();
-        const { db, firestoreSdk } = await services();
         const text = cleanText(input?.text, 1200);
         if (!text) throw new Error("Escreva uma mensagem para o mentor.");
-        const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "users", firebaseUser.uid, "mentorMessages"), {
-          courseId: String(input.courseId), role: "student", text, createdAt: firestoreSdk.serverTimestamp(),
-        });
-        return { id: ref.id, courseId: Number(input.courseId), role: "student", text, createdAt: new Date().toISOString() };
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "createMentorMessage")({ courseId: String(input.courseId), text });
+        return result.data;
       },
       async createMentorRequest(input) {
-        const firebaseUser = await currentUser();
-        const { db, firestoreSdk } = await services();
-        const payload = { courseId: String(input.courseId), date: cleanText(input.date, 10), period: cleanText(input.period, 10), topic: cleanText(input.topic, 280), status: "requested", createdAt: firestoreSdk.serverTimestamp() };
-        const ref = await firestoreSdk.addDoc(firestoreSdk.collection(db, "users", firebaseUser.uid, "mentorRequests"), payload);
-        return { id: ref.id, ...payload, courseId: Number(input.courseId), createdAt: new Date().toISOString() };
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "createMentorRequest")({ courseId: String(input.courseId), date: cleanText(input.date, 10), period: cleanText(input.period, 10), topic: cleanText(input.topic, 280) });
+        return result.data;
       },
       async loadMiniExperts() {
         const { db, firestoreSdk } = await services();

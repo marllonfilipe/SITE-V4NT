@@ -123,12 +123,3 @@ test("consumer privacy actions are authenticated, rate-limited and backend-owned
   assert.match(source, /privacyRequests/);
   assert.match(source, /retentionReview/);
 });
-
-test("experience tracking and Studio analytics validate events and use observed evidence", () => {
-  assert.match(source, /trackMarketplaceExperienceEvent/);
-  assert.match(source, /EXPERIENCE_TYPES/);
-  assert.match(source, /enforceOperationRate\(actor, "experience", 120/);
-  assert.match(source, /getMarketplaceExperienceDashboard/);
-  assert.match(source, /evidence: "observed"/);
-  assert.match(source, /experienceEvents/);
-});

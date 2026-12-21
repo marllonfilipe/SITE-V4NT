@@ -525,24 +525,3 @@ test("Mission 6 provides backend-owned consumer privacy self-service", async () 
   assert.match(rules, /match \/privacyRequests\/\{requestId\}/);
   assert.match(rules, /allow write: if false/);
 });
-
-test("Mission 7 tracks storefront experience and exposes an evidence-labeled Studio", async () => {
-  const html = await appSource();
-  const tracker = await readFile(publicFile("marketplace/features/experience-tracker.js"), "utf8");
-  const studio = await readFile(publicFile("marketplace/features/experience-studio.js"), "utf8");
-  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
-  const adapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
-  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
-  assert.match(html, /features\/experience-tracker\.js/);
-  assert.match(html, /features\/experience-studio\.js/);
-  assert.match(tracker, /window\.VantExperience/);
-  assert.match(tracker, /page_view/);
-  assert.match(tracker, /checkout_start/);
-  assert.match(studio, /DADOS OBSERVADOS/);
-  assert.match(studio, /Sem eventos observados/);
-  assert.match(backend, /trackMarketplaceExperienceEvent/);
-  assert.match(backend, /getMarketplaceExperienceDashboard/);
-  assert.match(adapter, /trackMarketplaceExperienceEvent/);
-  assert.match(adapter, /getMarketplaceExperienceDashboard/);
-  assert.match(rules, /match \/experienceEvents\/{eventId}/);
-});

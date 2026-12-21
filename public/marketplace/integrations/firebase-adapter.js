@@ -478,22 +478,6 @@
         const result = await callable({});
         return { status: result?.data?.status === "cancelled" ? "cancelled" : "pending" };
       },
-      async requestPrivacyAction(input) {
-        const { functions, functionsSdk } = await services();
-        const result = await functionsSdk.httpsCallable(functions, "requestMarketplacePrivacy")({ action: cleanText(input?.action, 20) });
-        return result.data;
-      },
-      async trackExperienceEvent(input) {
-        const { functions, functionsSdk } = await services();
-        const result = await functionsSdk.httpsCallable(functions, "trackMarketplaceExperienceEvent")(input || {});
-        return result.data;
-      },
-      async loadExperienceDashboard(input = {}) {
-        await ensureAdminSession();
-        const { functions, functionsSdk } = await services();
-        const result = await functionsSdk.httpsCallable(functions, "getMarketplaceExperienceDashboard")({ days: Number(input.days) || 30 });
-        return result.data;
-      },
       async loadMentorWorkspace() {
         const firebaseUser = await currentUser();
         const { db, firestoreSdk } = await services();

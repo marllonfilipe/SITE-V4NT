@@ -3,7 +3,7 @@
 const FT={pdf:"PDF",doc:"DOC",link:"LINK"},ADMU={name:"Administrador"};
 const BUMP={n:"Pacote de templates comerciais",d:"Playbooks, planilhas e scripts",p:97},COUPON={code:"VANT10",pct:10};
 const MARKET_CONFIG=window.__VANT_MARKETPLACE_CONFIG__||{provider:"local",namespace:"vant.marketplace.v3",localAdminEmails:[]};
-const dataAdapter=window.VantMarketplaceData.createAdapter(MARKET_CONFIG);window.VantMarketplaceAdapter=dataAdapter;
+const dataAdapter=window.VantMarketplaceData.createAdapter(MARKET_CONFIG);
 const MARKET_LIVE=dataAdapter.provider==="firebase";
 if(MARKET_LIVE){document.querySelector("body>footer").innerHTML='<span class="demo-pill">VANT ACADEMY</span> Método, execução e tecnologia para transformar sua operação comercial.'}
 const autoRules=[

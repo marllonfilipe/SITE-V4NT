@@ -84,17 +84,6 @@ export const validateMarketplaceSession = onCall({ region: REGION, enforceAppChe
   return { uid, email, role: decoded.admin === true ? "admin" : "aluno", emailVerified: true, mfa: Boolean(decoded.firebase?.sign_in_second_factor) };
 });
 
-export const requestMarketplacePrivacy = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
-  const { uid, email } = requireAuth(request), action = cleanText(request.data?.action, 20);
-  if (!["export", "delete"].includes(action)) throw new HttpsError("invalid-argument", "Solicitação de privacidade inválida.");
-  await enforceOperationRate(uid, "privacy", 3, 24 * 60 * 60 * 1000);
-  const existing = await db.collection(`users/${uid}/privacyRequests`).where("status", "in", ["received", "processing"]).limit(1).get();
-  if (!existing.empty) throw new HttpsError("already-exists", "Você já tem uma solicitação de privacidade em andamento.");
-  const ref = db.collection(`users/${uid}/privacyRequests`).doc();
-  await ref.create({ action, status: "received", email, requestedAt: FieldValue.serverTimestamp(), retentionReview: action === "delete" ? "required" : "not_required" });
-  return { id: ref.id, action, status: "received" };
-});
-
 async function hasCourseAccess(uid, courseId) {
   const [enrollment, subscription] = await Promise.all([
     db.doc(`users/${uid}/enrollments/${courseId}`).get(),

@@ -509,19 +509,3 @@ test("Mini Expert intelligence only answers from approved knowledge and blocks s
   assert.doesNotMatch(expert.answer("Como revisar meu pipeline?").text, /não pode ser usado/);
   assert.match(expert.answer("minha senha: abc123").text, /remova CPF/i);
 });
-
-test("Mission 6 provides backend-owned consumer privacy self-service", async () => {
-  const html = await appSource();
-  const privacy = await readFile(publicFile("marketplace/features/privacy.js"), "utf8");
-  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
-  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
-  const adapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
-  assert.match(html, /features\/privacy\.js/);
-  assert.match(privacy, /Solicitar exportação/);
-  assert.match(privacy, /Solicitar exclusão/);
-  assert.match(adapter, /requestMarketplacePrivacy/);
-  assert.match(backend, /requestMarketplacePrivacy/);
-  assert.match(backend, /retentionReview/);
-  assert.match(rules, /match \/privacyRequests\/\{requestId\}/);
-  assert.match(rules, /allow write: if false/);
-});

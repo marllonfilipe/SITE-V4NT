@@ -116,10 +116,3 @@ test("abuse controls cover App Check, admin actions, uploads and mentor operatio
   assert.match(source, /createMentorRequest/);
   assert.match(source, /enforceOperationRate\(uid, "mentor-request", 5/);
 });
-
-test("consumer privacy actions are authenticated, rate-limited and backend-owned", () => {
-  assert.match(source, /requestMarketplacePrivacy/);
-  assert.match(source, /enforceOperationRate\(uid, "privacy", 3/);
-  assert.match(source, /privacyRequests/);
-  assert.match(source, /retentionReview/);
-});

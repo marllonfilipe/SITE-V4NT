@@ -20,6 +20,9 @@ const browserModules = [
   "marketplace/integrations/firebase-adapter.js",
   "marketplace/integrations/payment.js",
   "marketplace/intelligence/vant-intelligence.js",
+  "marketplace/features/privacy.js",
+  "marketplace/features/experience-tracker.js",
+  "marketplace/features/experience-studio.js",
   ...marketplaceModules,
 ];
 

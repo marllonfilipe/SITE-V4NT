@@ -95,6 +95,47 @@ export const requestMarketplacePrivacy = onCall({ region: REGION, enforceAppChec
   return { id: ref.id, action, status: "received" };
 });
 
+const EXPERIENCE_TYPES = new Set(["page_view", "category_view", "product_view", "search", "search_no_result", "filter", "cta_click", "cart_add", "cart_remove", "checkout_start", "purchase", "mentor_ai", "mentor_live", "comparison", "favorite"]);
+
+function eventActor(request, sessionId) {
+  if (request.auth?.uid) return requireAuth(request).uid;
+  return `anonymous_${crypto.createHash("sha256").update(sessionId).digest("hex").slice(0, 32)}`;
+}
+
+export const trackMarketplaceExperienceEvent = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const sessionId = cleanText(request.data?.sessionId, 80), type = cleanText(request.data?.type, 32), page = cleanText(request.data?.page, 120);
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(sessionId) || !EXPERIENCE_TYPES.has(type) || !page) throw new HttpsError("invalid-argument", "Evento de experiência inválido.");
+  const actor = eventActor(request, sessionId);
+  await enforceOperationRate(actor, "experience", 120, 60 * 1000);
+  const ref = db.collection("experienceEvents").doc();
+  await ref.create({
+    tenantId: "vant-marketplace", sessionId, userId: request.auth?.uid || null, type, page,
+    entityId: cleanText(request.data?.entityId, 80), component: cleanText(request.data?.component, 80),
+    query: cleanText(request.data?.query, 120), context: cleanText(request.data?.context, 240),
+    occurredAt: cleanText(request.data?.occurredAt, 35), createdAt: FieldValue.serverTimestamp(),
+  });
+  return { accepted: true, id: ref.id };
+});
+
+export const getMarketplaceExperienceDashboard = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), days = Math.min(90, Math.max(1, Number(request.data?.days) || 30));
+  await enforceOperationRate(uid, "experience-dashboard", 30, 60 * 60 * 1000);
+  const since = Date.now() - days * 86400000, snapshot = await db.collection("experienceEvents").orderBy("createdAt", "desc").limit(1000).get();
+  const events = snapshot.docs.map((item) => item.data()).filter((item) => item.tenantId === "vant-marketplace" && (item.createdAt?.toMillis?.() || 0) >= since);
+  const totals = {}, pages = {}, products = {}, funnel = { page_view: 0, product_view: 0, cart_add: 0, checkout_start: 0, purchase: 0 };
+  events.forEach((event) => {
+    totals[event.type] = (totals[event.type] || 0) + 1;
+    pages[event.page] = (pages[event.page] || 0) + 1;
+    if (event.entityId && ["product_view", "cart_add", "purchase"].includes(event.type)) products[event.entityId] = (products[event.entityId] || 0) + 1;
+    if (Object.prototype.hasOwnProperty.call(funnel, event.type)) funnel[event.type] += 1;
+  });
+  const ranked = (values) => Object.entries(values).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count }));
+  const opportunities = [];
+  if (funnel.product_view > 0 && funnel.purchase === 0) opportunities.push({ type: "conversion", evidence: `${funnel.product_view} visualizações de produto e nenhuma compra observada`, confidence: "baixa", action: "Investigar preço, prova social e fricções do checkout." });
+  if (totals.search_no_result) opportunities.push({ type: "demand", evidence: `${totals.search_no_result} buscas sem resultado`, confidence: "observada", action: "Revisar catálogo, sinônimos e categorias." });
+  return { periodDays: days, events: events.length, totals, funnel, topPages: ranked(pages), topProducts: ranked(products), opportunities, evidence: "observed", generatedAt: new Date().toISOString() };
+});
+
 async function hasCourseAccess(uid, courseId) {
   const [enrollment, subscription] = await Promise.all([
     db.doc(`users/${uid}/enrollments/${courseId}`).get(),

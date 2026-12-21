@@ -7,8 +7,11 @@ import { defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
-import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./payment-policy.js";
-import { inspectUpload, quarantineContract } from "./upload-security.js";
+import { createAutomationRunner } from "./domains/automations.js";
+import { createSecurityService } from "./domains/security.js";
+import { cleanText, nowDate, validId, validUid } from "./domains/validation.js";
+import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./domains/payments.js";
+import { inspectUpload, quarantineContract } from "./domains/storage.js";
 
 initializeApp();
 const db = getFirestore();
@@ -25,74 +28,21 @@ const webhookUrl = defineString("MERCADO_PAGO_WEBHOOK_URL", { default: "https://
 const emailFrom = defineString("EMAIL_FROM", { default: "VANT Academy <academy@example.invalid>" });
 const whatsappPhoneId = defineString("WHATSAPP_PHONE_NUMBER_ID", { default: "" });
 const whatsappGraphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "v22.0" });
-
-const cleanText = (value, max = 200) => String(value || "").trim().slice(0, max);
-const validId = (value) => /^[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
-const validUid = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !value.includes("/");
-const nowDate = () => new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 const ADMIN_REAUTH_SECONDS = 10 * 60;
+const runAutomationQueue = createAutomationRunner({
+  db,
+  FieldValue,
+  secrets: { resendApiKey, whatsappAccessToken, emailFrom, appBaseUrl, whatsappPhoneId, whatsappGraphVersion },
+});
 
-function requireAuth(request) {
-  if (!request.auth?.uid || !request.auth.token.email || request.auth.token.email_verified !== true) throw new HttpsError("unauthenticated", "Confirme seu e-mail e entre novamente.");
-  return { uid: request.auth.uid, email: String(request.auth.token.email) };
-}
-
-function requestIdToken(request) {
-  const authorization = String(request.rawRequest?.headers?.authorization || "");
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match) throw new HttpsError("unauthenticated", "Sessão inválida. Entre novamente.");
-  return match[1];
-}
-
-async function verifyRequestSession(request, { admin = false, recent = false } = {}) {
-  const identity = requireAuth(request);
-  let decoded;
-  try {
-    decoded = await getAuth().verifyIdToken(requestIdToken(request), true);
-  } catch {
-    throw new HttpsError("unauthenticated", "A sessão expirou ou foi revogada. Entre novamente.");
-  }
-  if (decoded.uid !== identity.uid || decoded.email !== identity.email || decoded.email_verified !== true) throw new HttpsError("unauthenticated", "A identidade da sessão não confere.");
-  if (admin) {
-    if (decoded.admin !== true) throw new HttpsError("permission-denied", "Permissão administrativa necessária.");
-    if (!decoded.firebase?.sign_in_second_factor) throw new HttpsError("permission-denied", "Confirme o segundo fator para acessar a administração.");
-    if (recent && (!Number.isFinite(decoded.auth_time) || Date.now() / 1000 - decoded.auth_time > ADMIN_REAUTH_SECONDS)) throw new HttpsError("unauthenticated", "Reautentique sua conta para concluir esta operação.");
-  }
-  return { ...identity, decoded };
-}
-
-async function requireAdmin(request) {
-  const identity = await verifyRequestSession(request, { admin: true, recent: true });
-  await enforceOperationRate(identity.uid, "admin", 30, 60 * 1000);
-  return identity;
-}
-
-async function enforceOperationRate(uid, operation, limit, windowMs) {
-  const safeOperation = String(operation || "operation").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
-  const ref = db.doc(`rateLimits/${safeOperation}_${uid}`), now = Date.now();
-  await db.runTransaction(async (transaction) => {
-    const snapshot = await transaction.get(ref), data = snapshot.data() || {};
-    const start = Number(data.windowStart || now), count = now - start < windowMs ? Number(data.count || 0) : 0;
-    if (count >= limit) throw new HttpsError("resource-exhausted", "Muitas solicitações. Aguarde antes de tentar novamente.");
-    transaction.set(ref, { windowStart: count ? start : now, count: count + 1, updatedAt: Timestamp.now() }, { merge: true });
-  });
-}
+const security = createSecurityService({ db, auth: getAuth(), HttpsError, Timestamp, adminReauthSeconds: ADMIN_REAUTH_SECONDS });
+const { requireAuth, verifyRequestSession, requireAdmin, enforceOperationRate, hasCourseAccess } = security;
 
 export const validateMarketplaceSession = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   const { uid, email, decoded } = await verifyRequestSession(request);
   if (decoded.admin === true && !decoded.firebase?.sign_in_second_factor) throw new HttpsError("permission-denied", "O segundo fator é obrigatório para administradores.");
   return { uid, email, role: decoded.admin === true ? "admin" : "aluno", emailVerified: true, mfa: Boolean(decoded.firebase?.sign_in_second_factor) };
 });
-
-async function hasCourseAccess(uid, courseId) {
-  const [enrollment, subscription] = await Promise.all([
-    db.doc(`users/${uid}/enrollments/${courseId}`).get(),
-    db.doc(`users/${uid}/subscriptions/current`).get(),
-  ]);
-  if (enrollment.exists && enrollment.data()?.active !== false) return true;
-  const plan = subscription.data(), expiry = plan?.expiresAt?.toMillis?.() || 0;
-  return subscription.exists && plan.status === "active" && expiry > Date.now() && Array.isArray(plan.courseIds) && plan.courseIds.map(String).includes(String(courseId));
-}
 
 async function authorizedQuarantineActor(contract) {
   if (["course", "mini-expert"].includes(contract.targetType)) {
@@ -990,38 +940,6 @@ export const saveMiniExpertProgress = onCall({ region: REGION, enforceAppCheck: 
   return { expertId, goal, tasks };
 });
 
-async function sendEmail(event, user) {
-  if (!resendApiKey.value() || !user.email) return false;
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${resendApiKey.value()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: emailFrom.value(), to: [user.email], subject: "Seu acesso VANT está disponível", text: `Olá, ${user.name || "aluno"}. Sua matrícula foi confirmada. Acesse ${appBaseUrl.value()}/marketplace.html para começar.` }),
-  });
-  return response.ok;
-}
-
-async function sendWhatsApp(event, user) {
-  if (!whatsappAccessToken.value() || !whatsappPhoneId.value() || !user.whatsappOptIn || !user.phone) return false;
-  const version = /^v\d+\.\d+$/.test(whatsappGraphVersion.value()) ? whatsappGraphVersion.value() : "v22.0";
-  const response = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(whatsappPhoneId.value())}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${whatsappAccessToken.value()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: user.phone, type: "template", template: { name: "vant_matricula_confirmada", language: { code: "pt_BR" } } }),
-  });
-  return response.ok;
-}
-
 export const dispatchMarketplaceAutomations = onSchedule({ region: REGION, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", secrets: [resendApiKey, whatsappAccessToken] }, async () => {
-  const snapshot = await db.collection("automationEvents").where("status", "==", "queued").limit(25).get();
-  for (const eventSnapshot of snapshot.docs) {
-    const event = eventSnapshot.data(), userSnapshot = await db.doc(`users/${event.uid}`).get(), user = userSnapshot.data() || {};
-    try {
-      const emailSent = event.channels?.includes("email") ? await sendEmail(event, user) : false;
-      const whatsappSent = event.channels?.includes("whatsapp") ? await sendWhatsApp(event, user) : false;
-      await eventSnapshot.ref.set({ status: "processed", emailSent, whatsappSent, processedAt: FieldValue.serverTimestamp() }, { merge: true });
-    } catch {
-      const attempts = Number(event.attempts || 0) + 1;
-      await eventSnapshot.ref.set({ status: attempts >= 5 ? "failed" : "queued", attempts, lastAttemptAt: FieldValue.serverTimestamp() }, { merge: true });
-    }
-  }
+  await runAutomationQueue();
 });

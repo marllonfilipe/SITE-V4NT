@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
+const securitySource = await readFile(new URL("../domains/security.js", import.meta.url), "utf8");
+const sourceWithSharedDomains = `${source}\n${securitySource}`;
 
 test("payment backend recalculates prices and never trusts browser totals", () => {
   assert.match(source, /course\.priceCents/);
@@ -82,13 +84,13 @@ test("Mini Expert brain keeps drafts private and student conversations isolated"
 });
 
 test("admin sessions require verified email, MFA, revocation checks and recent authentication", () => {
-  assert.match(source, /email_verified !== true/);
-  assert.match(source, /getAuth\(\)\.verifyIdToken\(requestIdToken\(request\), true\)/);
-  assert.match(source, /decoded\.admin !== true/);
-  assert.match(source, /decoded\.firebase\?\.sign_in_second_factor/);
-  assert.match(source, /ADMIN_REAUTH_SECONDS/);
-  assert.match(source, /validateMarketplaceSession/);
-  assert.match(source, /await requireAdmin\(request\)/);
+  assert.match(sourceWithSharedDomains, /email_verified !== true/);
+  assert.match(sourceWithSharedDomains, /verifyIdToken\(requestIdToken\(request\), true\)/);
+  assert.match(sourceWithSharedDomains, /decoded\.admin !== true/);
+  assert.match(sourceWithSharedDomains, /decoded\.firebase\?\.sign_in_second_factor/);
+  assert.match(sourceWithSharedDomains, /ADMIN_REAUTH_SECONDS/);
+  assert.match(sourceWithSharedDomains, /validateMarketplaceSession/);
+  assert.match(sourceWithSharedDomains, /await requireAdmin\(request\)/);
 });
 
 test("storage uploads are quarantined, inspected and promoted only after malware scanning", () => {
@@ -107,14 +109,14 @@ test("storage uploads are quarantined, inspected and promoted only after malware
 
 test("abuse controls cover App Check, admin actions, uploads and mentor operations", () => {
   assert.match(source, /validateMarketplaceSession = onCall\(\{ region: REGION, enforceAppCheck: true \}/);
-  assert.match(source, /function enforceOperationRate/);
-  assert.match(source, /enforceOperationRate\(identity\.uid, "admin", 30/);
+  assert.match(sourceWithSharedDomains, /function enforceOperationRate/);
+  assert.match(sourceWithSharedDomains, /enforceOperationRate\(identity\.uid, "admin", 30/);
   assert.match(source, /authorizeMiniExpertUpload/);
-  assert.match(source, /enforceOperationRate\(uid, "upload", 10/);
+  assert.match(sourceWithSharedDomains, /enforceOperationRate\(uid, "upload", 10/);
   assert.match(source, /createMentorMessage/);
-  assert.match(source, /enforceOperationRate\(uid, "mentor", 30/);
+  assert.match(sourceWithSharedDomains, /enforceOperationRate\(uid, "mentor", 30/);
   assert.match(source, /createMentorRequest/);
-  assert.match(source, /enforceOperationRate\(uid, "mentor-request", 5/);
+  assert.match(sourceWithSharedDomains, /enforceOperationRate\(uid, "mentor-request", 5/);
 });
 
 test("Mini Expert security isolates knowledge and limits prompt injection and usage", () => {

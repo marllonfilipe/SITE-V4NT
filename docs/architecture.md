@@ -13,6 +13,24 @@
 
 ## Marketplace
 
+### Fronteiras do backend
+
+O backend continua em uma implantação única de Cloud Functions, mas usa
+fronteiras explícitas por domínio em `functions/domains/`. Isso reduz acoplamento
+sem criar microsserviços paralelos:
+
+- `security.js`: autenticação verificada, MFA administrativo, revogação e limites distribuídos.
+- `validation.js`: normalização de texto, IDs, UIDs e data operacional compartilhadas.
+- `payments.js`: reexporta a política única de preço, idempotência e transição de pagamento.
+- `storage.js`: reexporta a política única de quarentena, MIME e inspeção de uploads.
+- `automations.js`: processa a fila de notificações com tentativas limitadas e estado idempotente.
+- `manifest.js`: contrato dos responsáveis e dependências dos domínios.
+
+`functions/index.js` permanece como composição dos handlers públicos e injeta o
+serviço de segurança. Nenhuma função cliente ganha acesso direto a banco,
+segredo ou política financeira. A extração é incremental para preservar os
+nomes públicos das Functions e evitar quebra de deploy.
+
 ```text
 public/
 ├── marketplace.html

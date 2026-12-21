@@ -34,6 +34,14 @@ async function appSource() {
   return `${await source()}\n${modules.join("\n")}`;
 }
 
+async function securityBackendSource() {
+  const [index, security] = await Promise.all([
+    readFile(new URL("../functions/index.js", import.meta.url), "utf8"),
+    readFile(new URL("../functions/domains/security.js", import.meta.url), "utf8"),
+  ]);
+  return `${index}\n${security}`;
+}
+
 test("keeps every marketplace script syntactically valid", async () => {
   const html = await source();
   assert.doesNotMatch(html, /<script>/);
@@ -115,6 +123,44 @@ test("blocks arbitrary inline scripts without fragile CSP hashes", async () => {
   assert.doesNotMatch(firebaseScriptPolicy, /unsafe-inline/);
   assert.doesNotMatch(netlifyScriptPolicy, /sha256-/);
   assert.doesNotMatch(firebaseScriptPolicy, /sha256-/);
+});
+
+test("applies a restrictive CSP to the site and keeps the Marketplace override explicit", async () => {
+  const netlify = await readFile(new URL("../netlify.toml", import.meta.url), "utf8");
+  const firebase = JSON.parse(await readFile(new URL("../firebase.json", import.meta.url), "utf8"));
+  const globalFirebase = firebase.hosting.headers.find((entry) => entry.source === "**");
+  const globalPolicy = globalFirebase.headers.find((entry) => entry.key === "Content-Security-Policy")?.value || "";
+  for (const policy of [globalPolicy, netlify.match(/Content-Security-Policy\s*=\s*"([^"]+)"/)?.[1] || ""]) {
+    assert.match(policy, /default-src 'self'/);
+    assert.match(policy, /object-src 'none'/);
+    assert.match(policy, /base-uri 'self'/);
+    assert.match(policy, /form-action 'self'/);
+    assert.match(policy, /frame-ancestors 'self'/);
+    assert.match(policy, /upgrade-insecure-requests/);
+    assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/i);
+  }
+  assert.ok(firebase.hosting.headers.some((entry) => entry.source === "/marketplace.html"));
+  assert.match(netlify, /for\s*=\s*"\/marketplace\.html"/);
+});
+
+test("keeps backend domains explicit without duplicating payment or storage policies", async () => {
+  const architecture = await readFile(new URL("../docs/architecture.md", import.meta.url), "utf8");
+  const index = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const manifest = await readFile(new URL("../functions/domains/manifest.js", import.meta.url), "utf8");
+  const security = await readFile(new URL("../functions/domains/security.js", import.meta.url), "utf8");
+  const automations = await readFile(new URL("../functions/domains/automations.js", import.meta.url), "utf8");
+  assert.match(architecture, /fronteiras explícitas por domínio/);
+  for (const domain of ["authentication", "payments", "subscriptions", "miniExperts", "storage", "automations"]) {
+    assert.match(manifest, new RegExp(`${domain}:`));
+  }
+  assert.match(index, /\.\/domains\/payments\.js/);
+  assert.match(index, /\.\/domains\/storage\.js/);
+  assert.match(index, /createSecurityService/);
+  assert.match(index, /createAutomationRunner/);
+  assert.match(security, /enforceOperationRate/);
+  assert.match(security, /verifyIdToken/);
+  assert.match(automations, /automationEvents/);
+  assert.match(automations, /attempts >= 5/);
 });
 
 test("uses isolated accounts without obsolete credentials or autofill", async () => {
@@ -247,7 +293,7 @@ test("production cannot enable the local authentication adapter", async () => {
 test("authentication mission enforces verified email, MFA, revocation and recent admin access", async () => {
   const html = await source();
   const firebaseAdapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
-  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const backend = await securityBackendSource();
   const firestore = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   const storage = await readFile(new URL("../storage.rules", import.meta.url), "utf8");
 
@@ -331,7 +377,7 @@ test("storage mission routes uploads through a private quarantine", async () => 
 
 test("abuse mission applies distributed limits and client auth backoff", async () => {
   const adapter = await readFile(publicFile("marketplace/integrations/firebase-adapter.js"), "utf8");
-  const backend = await readFile(new URL("../functions/index.js", import.meta.url), "utf8");
+  const backend = await securityBackendSource();
   const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
   assert.match(adapter, /authThrottle\("signin", 5/);
   assert.match(adapter, /authThrottle\("password-reset", 3/);

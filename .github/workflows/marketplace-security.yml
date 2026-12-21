@@ -1,0 +1,29 @@
+name: Marketplace security checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci
+      - run: npm run security:secrets
+      - run: npm run validate:structure
+      - run: npm run lint
+      - run: npm test
+      - run: npm --prefix functions test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --prefix functions --omit=dev --audit-level=high

@@ -7,13 +7,7 @@
     provider: localHost ? "local" : "firebase",
     namespace: "vant.marketplace.v3",
     localAdminEmails: [],
-    localAccounts: [{
-      email: "marllonfilipe@t3ck.com.br",
-      name: "Marllon Filipe",
-      role: "aluno",
-      salt: "8XN/HMNnXR/ID6w6Zl2VIQ==",
-      passwordHash: "1SSQ3jFZg0xs3R1Ni4HvN2s5wlFKqIP4GmvipJIuCW4=",
-    }],
+    localAccounts: [],
     google: { enabled: true, useRedirect: false },
     firebase: {
       apiKey: "",

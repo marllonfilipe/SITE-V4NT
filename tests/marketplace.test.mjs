@@ -209,41 +209,11 @@ test("local adapter keeps account records isolated and enforces admin role", asy
   assert.equal(admin.role, "admin");
 });
 
-test("repository local account signs in without storing its plain-text password", async () => {
-  const adapterSource = await readFile(dataAdapterPath, "utf8");
+test("public runtime configuration contains no local account credentials", async () => {
   const runtimeSource = await readFile(publicFile("marketplace/config/runtime-config.js"), "utf8");
-  const makeStorage = () => {
-    const values = new Map();
-    return {
-      getItem: (key) => values.has(key) ? values.get(key) : null,
-      setItem: (key, value) => values.set(key, String(value)),
-      removeItem: (key) => values.delete(key),
-    };
-  };
-  const context = {
-    crypto: webcrypto,
-    TextEncoder,
-    Uint8Array,
-    btoa: (value) => Buffer.from(value, "binary").toString("base64"),
-    atob: (value) => Buffer.from(value, "base64").toString("binary"),
-    localStorage: makeStorage(),
-    sessionStorage: makeStorage(),
-    console,
-  };
-  context.window = context;
-  vm.runInNewContext(runtimeSource, context, { filename: "marketplace/config/runtime-config.js" });
-  vm.runInNewContext(adapterSource, context, { filename: "marketplace/core/data.js" });
-  const adapter = context.VantMarketplaceData.createAdapter(context.__VANT_MARKETPLACE_CONFIG__);
-  const localPassword = [1, 2, 3, 4, 5, 6].join("");
-  const identity = await adapter.signIn({
-    email: "marllonfilipe@t3ck.com.br",
-    password: localPassword,
-  });
-  assert.equal(identity.name, "Marllon Filipe");
-  assert.equal(identity.role, "aluno");
-  assert.ok(!runtimeSource.includes('password:'));
-  assert.ok(!runtimeSource.includes(localPassword));
-  assert.ok(!adapterSource.includes('password: "'));
+  assert.match(runtimeSource, /localAccounts: \[\]/);
+  assert.doesNotMatch(runtimeSource, /passwordHash|password:/i);
+  assert.doesNotMatch(runtimeSource, /marllonfilipe@t3ck\.com\.br/);
 });
 
 test("production cannot enable the local authentication adapter", async () => {

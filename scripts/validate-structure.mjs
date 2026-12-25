@@ -19,6 +19,7 @@ const marketplaceScripts = [
   "/marketplace/core/shell.js",
   "/marketplace/features/experts.js",
   "/marketplace/features/admin.js",
+  "/marketplace/features/care.js",
 ];
 
 const academyImages = [

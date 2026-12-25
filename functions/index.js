@@ -13,6 +13,7 @@ import { cleanText, nowDate, validId, validUid } from "./domains/validation.js";
 import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./domains/payments.js";
 import { inspectUpload, quarantineContract } from "./domains/storage.js";
 import { createAuditLogger } from "./domains/audit.js";
+import { createSupportService } from "./domains/support.js";
 
 initializeApp();
 const db = getFirestore();
@@ -25,6 +26,8 @@ const resendApiKey = defineSecret("RESEND_API_KEY");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
 const malwareScannerUrl = defineSecret("MALWARE_SCANNER_URL");
 const malwareScannerToken = defineSecret("MALWARE_SCANNER_TOKEN");
+const careAiUrl = defineSecret("VANT_CARE_AI_URL");
+const careAiToken = defineSecret("VANT_CARE_AI_TOKEN");
 const appBaseUrl = defineString("APP_BASE_URL", { default: "https://example.invalid" });
 const webhookUrl = defineString("MERCADO_PAGO_WEBHOOK_URL", { default: "https://example.invalid/webhook" });
 const emailFrom = defineString("EMAIL_FROM", { default: "VANT Academy <academy@example.invalid>" });
@@ -40,6 +43,7 @@ const runAutomationQueue = createAutomationRunner({
 
 const security = createSecurityService({ db, auth: getAuth(), HttpsError, Timestamp, adminReauthSeconds: ADMIN_REAUTH_SECONDS });
 const { requireAuth, verifyRequestSession, requireAdmin, enforceOperationRate, hasCourseAccess } = security;
+const support = createSupportService({ db, FieldValue, HttpsError, requireAuth, requireAdmin, enforceOperationRate, audit, mercadoPagoAccessToken, careAiUrl, careAiToken });
 
 export const validateMarketplaceSession = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   const { uid, email, decoded } = await verifyRequestSession(request);
@@ -48,6 +52,10 @@ export const validateMarketplaceSession = onCall({ region: REGION, enforceAppChe
 });
 
 async function authorizedQuarantineActor(contract) {
+  if (contract.targetType === "support") {
+    const ticket = await db.doc(`supportTickets/${contract.resourceId}`).get();
+    return ticket.exists && ticket.data()?.uid === contract.uploadedBy;
+  }
   if (["course", "mini-expert"].includes(contract.targetType)) {
     const user = await getAuth().getUser(contract.uploadedBy);
     return user.customClaims?.admin === true && user.disabled !== true;
@@ -112,7 +120,7 @@ export const scanMarketplaceUpload = onObjectFinalized({
   const auditRef = db.doc(`uploadAudits/${contract.uploadId}`), previous = await auditRef.get();
   if (["clean", "rejected"].includes(previous.data()?.result)) return;
   const source = getStorage().bucket(object.bucket).file(path), size = Number(object.size || 0);
-  const maxSize = contract.targetType === "course" ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
+  const maxSize = contract.targetType === "course" ? 100 * 1024 * 1024 : contract.targetType === "support" ? 10 * 1024 * 1024 : 20 * 1024 * 1024;
   let authorized = false;
   try { authorized = await authorizedQuarantineActor(contract); } catch { authorized = false; }
   if (size <= 0 || size > maxSize || !authorized) {
@@ -169,6 +177,15 @@ export const authorizeMiniExpertUpload = onCall({ region: REGION, enforceAppChec
   return { uploadId: crypto.randomUUID(), expertId, uid };
 });
 
+export const authorizeSupportUpload = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), ticketId = String(request.data?.ticketId || "");
+  if (!validId(ticketId)) throw new HttpsError("invalid-argument", "Chamado inválido.");
+  const ticket = await db.doc(`supportTickets/${ticketId}`).get();
+  if (!ticket.exists || ticket.data()?.uid !== uid) throw new HttpsError("permission-denied", "Chamado não pertence à conta.");
+  await enforceOperationRate(uid, "support-upload", 5, 60 * 60 * 1000);
+  return { uploadId: crypto.randomUUID(), ticketId, uid };
+});
+
 export const createMentorMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = requireAuth(request), courseId = String(request.data?.courseId || ""), text = cleanText(request.data?.text, 1200);
   if (!validId(courseId) || !text) throw new HttpsError("invalid-argument", "Mensagem inválida.");
@@ -189,6 +206,22 @@ export const createMentorRequest = onCall({ region: REGION, enforceAppCheck: tru
   await ref.create({ courseId, date, period, topic, status: "requested", createdAt: FieldValue.serverTimestamp() });
   return { id: ref.id, courseId: Number(courseId), date, period, topic, status: "requested", createdAt: new Date().toISOString() };
 });
+
+export const createSupportTicket = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.createTicket);
+export const listSupportTickets = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.listTickets);
+export const getSupportTicket = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.getTicketData);
+export const addSupportMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.addMessage);
+export const requestHumanHandoff = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.humanHandoff);
+export const getCustomerOrders = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.customerOrders);
+export const getCustomerSubscriptions = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.customerSubscriptions);
+export const getPaymentStatus = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.paymentStatus);
+export const getProductAccess = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.productAccess);
+export const createRefundRequest = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.createRefund);
+export const listRefundRequests = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.listRefunds);
+export const decideRefundRequest = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.decideRefund);
+export const executeRefundRequest = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, support.executeRefund);
+export const searchSupportKnowledge = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, support.searchKnowledge);
+export const careAgentMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [careAiUrl, careAiToken] }, support.careAgent);
 
 async function enforceCheckoutRate(uid) {
   const ref = db.doc(`rateLimits/checkout_${uid}`), now = Date.now(), windowMs = 5 * 60 * 1000;

@@ -199,6 +199,32 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /supportTickets/{ticketId} {
+      allow read: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+      match /messages/{messageId} {
+        allow read: if admin() || (signedIn() && get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.uid == request.auth.uid && resource.data.get('internal', false) != true);
+        allow write: if false;
+      }
+    }
+
+    match /refundRequests/{refundId} {
+      allow read: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /supportKnowledge/{knowledgeId} {
+      // Knowledge is consumed by the trusted Care callable. Clients must not
+      // enumerate internal support guidance or operational playbooks.
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /supportAuditLogs/{auditId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
     match /subscriptionPlans/{planId} {
       allow read: if resource.data.active == true || admin();
       allow write: if false;

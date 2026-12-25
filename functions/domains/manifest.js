@@ -8,4 +8,6 @@ export const marketplaceDomains = Object.freeze({
   administration: { owner: "index.js", responsibility: "MFA-protected administrative commands" },
   storage: { owner: "domains/storage.js", responsibility: "quarantine, inspection and promotion policy" },
   automations: { owner: "domains/automations.js", responsibility: "scheduled notifications and idempotent events" },
+  support: { owner: "domains/support.js", responsibility: "tickets, human handoff, financial care and controlled AI context" },
+  audit: { owner: "domains/audit.js", responsibility: "central immutable operational and security events" },
 });

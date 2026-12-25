@@ -154,6 +154,23 @@
         localStorage.setItem(key("mentor", identity.id), JSON.stringify(workspace));
         return request;
       },
+      async createSupportTicket() { throw new Error("O VANT Care requer o ambiente Firebase para preservar chamados e auditoria."); },
+      async listSupportTickets() { throw new Error("O VANT Care requer o ambiente Firebase para preservar chamados e auditoria."); },
+      async getSupportTicket() { throw new Error("O VANT Care requer o ambiente Firebase para preservar chamados e auditoria."); },
+      async addSupportMessage() { throw new Error("O VANT Care requer o ambiente Firebase para preservar chamados e auditoria."); },
+      async requestHumanHandoff() { throw new Error("O VANT Care requer o ambiente Firebase para preservar chamados e auditoria."); },
+      async careAgentMessage() { throw new Error("O assistente inteligente do VANT Care requer o ambiente Firebase."); },
+      async getCustomerOrders() { throw new Error("O VANT Care requer o ambiente Firebase para consultar dados financeiros."); },
+      async getCustomerSubscriptions() { throw new Error("O VANT Care requer o ambiente Firebase para consultar assinaturas."); },
+      async getPaymentStatus() { throw new Error("O VANT Care requer o ambiente Firebase para consultar pagamentos."); },
+      async getProductAccess() { throw new Error("O VANT Care requer o ambiente Firebase para consultar acesso."); },
+      async createRefundRequest() { throw new Error("Solicitações de reembolso exigem o ambiente Firebase."); },
+      async listRefundRequests() { throw new Error("Solicitações de reembolso exigem o ambiente Firebase."); },
+      async authorizeSupportUpload() { throw new Error("Anexos de suporte exigem o ambiente Firebase."); },
+      async uploadSupportAttachment() { throw new Error("Anexos de suporte exigem o ambiente Firebase."); },
+      async loadAdminSupportQueue() { throw new Error("O painel de atendimento exige o ambiente Firebase."); },
+      async decideRefundRequest() { throw new Error("A análise financeira exige o ambiente Firebase."); },
+      async executeRefundRequest() { throw new Error("A execução financeira exige o ambiente Firebase."); },
       async loadMiniExperts() {
         const shared = safeJson(localStorage.getItem(key("shared")), null);
         return (shared?.miniExperts || []).filter((item) => item.status === "published" || identity?.role === "admin");
@@ -257,7 +274,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

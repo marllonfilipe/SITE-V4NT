@@ -36,6 +36,7 @@ function render(){document.body.dataset.page="home";document.body.dataset.v=view
  if(view==="plans"){renderSubscriptions();renderPM();return}
  if(view==="support"){renderMentorDesk();renderPM();return}
  if(view==="experts"){renderMiniExperts();return}
+ if(view==="care"){if(window.VantCare?.render)void window.VantCare.render();renderPM();return}
  const score=typeof revenueScore==="function"?revenueScore():82,next=typeof recommendCourse==="function"?recommendCourse():M[4];
  const rs=`<div class="rs"><div><b>Seu Indicador de Receita</b><small>Estimativa baseada no seu progresso</small></div><div class="rsb"><i style="width:${score}%"></i></div><strong>${score}<small>/100</small></strong><button class="btn s" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>`;
  const top=[...pb].sort((x,y)=>getS(y.id).s-getS(x.id).s).slice(0,8);

@@ -86,6 +86,18 @@ service firebase.storage {
       allow read, update, delete: if false;
     }
 
+    match /quarantine/support/{ticketId}/{uid}/{fileName} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && safeName(fileName)
+        && safeExpertMaterial()
+        && safeQuarantineMetadata(uid, 'support', ticketId)
+        && request.resource.metadata.targetScope == 'private'
+        && firestore.exists(/databases/(default)/documents/supportTickets/$(ticketId))
+        && firestore.get(/databases/(default)/documents/supportTickets/$(ticketId)).data.uid == uid;
+      allow read, update, delete: if false;
+    }
+
     match /courses/{courseId}/public/{path=**} {
       allow read: if resource.metadata.scanStatus == 'clean'
         && (firestore.get(/databases/(default)/documents/catalog/$(courseId)).data.published == true || admin());
@@ -110,6 +122,12 @@ service firebase.storage {
     match /users/{uid}/mini-expert-submissions/{expertId}/{fileName} {
       allow read: if resource.metadata.scanStatus == 'clean'
         && (admin() || (signedIn() && request.auth.uid == uid && expertAccess(expertId)));
+      allow write: if false;
+    }
+
+    match /support/{ticketId}/attachments/{fileName} {
+      allow read: if resource.metadata.scanStatus == 'clean'
+        && (admin() || (signedIn() && firestore.exists(/databases/(default)/documents/supportTickets/$(ticketId)) && firestore.get(/databases/(default)/documents/supportTickets/$(ticketId)).data.uid == request.auth.uid));
       allow write: if false;
     }
 

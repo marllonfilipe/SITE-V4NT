@@ -43,7 +43,7 @@ const academyPlans = [
     description: "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.",
     badge: "PREMIUM",
     premium: true,
-    features: ["Tudo do Corporate", "Chat com mentor ao vivo disponível 24/7", "Acesso à VANT Platform, plataforma de gestão comercial da VANT", "Download dos PDFs e dos cursos para assistir offline", "Acesso aos Mini Experts de cursos selecionados", "Utilização ampliada do Mentor IA", "Mentoria coletiva ao vivo mensal", "Especialistas convidados em vendas e Growth", "Orientação para implementação comercial", "Plano de desenvolvimento", "Acompanhamento da evolução e aplicação dos conhecimentos"],
+    features: ["Tudo do Corporate", "Business English: biblioteca de termos, expressões e conceitos em inglês aplicados a vendas, marketing, gestão, tecnologia e negócios", "Chat com mentor ao vivo disponível 24/7", "Acesso à VANT Platform, plataforma de gestão comercial da VANT", "Download dos PDFs e dos cursos para assistir offline", "Acesso aos Mini Experts de cursos selecionados", "Utilização ampliada do Mentor IA", "Mentoria coletiva ao vivo mensal", "Especialistas convidados em vendas e Growth", "Orientação para implementação comercial", "Plano de desenvolvimento", "Acompanhamento da evolução e aplicação dos conhecimentos"],
   },
 ];
 

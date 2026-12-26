@@ -16,9 +16,9 @@
     { "id": "order-bump", "title": "Pacote de templates comerciais", "priceCents": 9700, "active": true }
   ],
   "subscriptionPlans": [
-    { "id": "essential", "name": "VANT Academy Essencial", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.", "active": true },
-    { "id": "professional", "name": "VANT Academy Profissional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para quem deseja desenvolver a capacidade de execução comercial.", "active": true },
-    { "id": "corporate", "name": "VANT Academy Corporativo", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.", "active": true },
+    { "id": "essential", "name": "VANT Academy Essential", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.", "active": true },
+    { "id": "professional", "name": "VANT Academy Professional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para quem deseja desenvolver a capacidade de execução comercial.", "active": true },
+    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.", "active": true },
     { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.", "active": true }
   ],
   "miniExpertPlans": [

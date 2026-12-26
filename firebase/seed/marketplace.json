@@ -16,9 +16,9 @@
     { "id": "order-bump", "title": "Pacote de templates comerciais", "priceCents": 9700, "active": true }
   ],
   "subscriptionPlans": [
-    { "id": "essential", "name": "VANT Academy Essential", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.", "active": true },
-    { "id": "professional", "name": "VANT Academy Professional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para quem deseja desenvolver a capacidade de execução comercial.", "active": true },
-    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Gestão comercial com 1 Mini Expert e possibilidade de solicitar ou marcar horário com mentor.", "active": true },
+    { "id": "essential", "name": "VANT Academy Essential", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Fundamentos comerciais e acesso a novos cursos 30 dias após o lançamento.", "active": true },
+    { "id": "professional", "name": "VANT Academy Professional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Execução comercial, Mentor IA generalista e acesso a novos cursos 15 dias após o lançamento.", "active": true },
+    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Gestão comercial, Mini Expert e acesso a novos cursos no lançamento.", "active": true },
     { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Acompanhamento ao vivo 24/7, VANT Platform e cursos para assistir offline.", "active": true }
   ],
   "miniExpertPlans": [

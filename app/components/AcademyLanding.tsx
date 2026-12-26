@@ -40,7 +40,7 @@ const academyPlans = [
   {
     name: "Elite",
     price: "699",
-    description: "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.",
+    description: "Para combinar capacitação comercial, acompanhamento especializado e acesso à biblioteca Business English, com termos, expressões e conceitos em inglês aplicados a vendas, marketing, gestão, tecnologia e negócios.",
     badge: "PREMIUM",
     premium: true,
     features: ["Tudo do Corporate", "Business English: biblioteca de termos, expressões e conceitos em inglês aplicados a vendas, marketing, gestão, tecnologia e negócios", "Chat com mentor ao vivo disponível 24/7", "Acesso à VANT Platform, plataforma de gestão comercial da VANT", "Download dos PDFs e dos cursos para assistir offline", "Acesso aos Mini Experts de cursos selecionados", "Utilização ampliada do Mentor IA", "Mentoria coletiva ao vivo mensal", "Especialistas convidados em vendas e Growth", "Orientação para implementação comercial", "Plano de desenvolvimento", "Acompanhamento da evolução e aplicação dos conhecimentos"],
@@ -70,7 +70,7 @@ const miniExpertPlans = [
   {
     name: "Business",
     price: "897",
-    description: "Para empresas e profissionais que desejam ampliar o acompanhamento inteligente em diferentes áreas de capacitação comercial.",
+    description: "Para profissionais e empresas que desejam ampliar o acompanhamento inteligente, incluindo um Mini Expert de Business English para aprender inglês aplicado a vendas, marketing, gestão, tecnologia e negócios.",
     features: ["Até 7 Mini Experts de cursos diferentes", "Especialistas vinculados às respectivas formações", "Acesso compartilhado entre usuários autorizados", "Simulações comerciais avançadas", "Exercícios e atividades personalizadas", "Aprofundamento das metodologias ensinadas", "Relatórios de utilização por especialista, quando disponíveis", "Gestão centralizada dos especialistas contratados", "Acesso a 1 Mini Expert de Business English para aprender termos, expressões e conceitos em inglês aplicados a vendas, marketing, gestão, tecnologia e negócios"],
   },
 ];

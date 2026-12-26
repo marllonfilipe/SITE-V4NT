@@ -16,10 +16,10 @@
     { "id": "order-bump", "title": "Pacote de templates comerciais", "priceCents": 9700, "active": true }
   ],
   "subscriptionPlans": [
-    { "id": "essential", "name": "VANT Academy Essencial", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Fundamentos comerciais para profissionais e empresas.", "active": true },
-    { "id": "professional", "name": "VANT Academy Profissional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Mais capacidade de execução comercial com Mentor IA generalista e download dos PDFs dos cursos.", "active": true },
-    { "id": "corporate", "name": "VANT Academy Corporativo", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Gestão comercial, Mini Expert, VANT Platform, atendimento ao vivo e cursos para uso offline.", "active": true },
-    { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Capacitação com acompanhamento especializado.", "active": true }
+    { "id": "essential", "name": "VANT Academy Essencial", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.", "active": true },
+    { "id": "professional", "name": "VANT Academy Profissional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para quem deseja desenvolver a capacidade de execução comercial.", "active": true },
+    { "id": "corporate", "name": "VANT Academy Corporativo", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.", "active": true },
+    { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.", "active": true }
   ],
   "miniExpertPlans": [
     { "id": "start", "name": "VANT Mini Experts Start", "price": 297, "expertLimit": 1, "sharedUsers": false, "description": "Acompanhamento inteligente vinculado a um curso.", "active": true },

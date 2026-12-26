@@ -18,8 +18,8 @@
   "subscriptionPlans": [
     { "id": "essential", "name": "VANT Academy Essential", "price": 229, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.", "active": true },
     { "id": "professional", "name": "VANT Academy Professional", "price": 329, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para quem deseja desenvolver a capacidade de execução comercial.", "active": true },
-    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.", "active": true },
-    { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.", "active": true }
+    { "id": "corporate", "name": "VANT Academy Corporate", "price": 449, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 0, "description": "Gestão comercial com 1 Mini Expert e possibilidade de solicitar ou marcar horário com mentor.", "active": true },
+    { "id": "elite", "name": "VANT Academy Elite", "price": 699, "courseIds": ["1", "2", "3", "4", "5", "6", "7", "8"], "liveCredits": 1, "description": "Acompanhamento ao vivo 24/7, VANT Platform e cursos para assistir offline.", "active": true }
   ],
   "miniExpertPlans": [
     { "id": "start", "name": "VANT Mini Experts Start", "price": 297, "expertLimit": 1, "sharedUsers": false, "description": "Acompanhamento inteligente vinculado a um curso.", "active": true },

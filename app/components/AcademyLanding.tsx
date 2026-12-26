@@ -35,7 +35,7 @@ const academyPlans = [
     name: "Corporate",
     price: "449",
     description: "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.",
-    features: ["Tudo do Professional", "Formação de gestores e líderes comerciais", "Estratégia de aquisição e crescimento", "Gestão de indicadores e KPIs", "Desenvolvimento de processos comerciais", "Trilhas por cargo e departamento", "Conteúdos internos da empresa, conforme disponibilidade do recurso", "Relatórios consolidados para contas com múltiplos usuários", "Acesso a 1 Mini Expert vinculado a um curso escolhido", "Chat com mentor ao vivo disponível 24/7", "Acesso à VANT Platform, plataforma de gestão comercial da VANT", "Download dos PDFs e dos cursos para assistir offline", "Solicitação ou agendamento de horário específico com mentor, fora do chat, para tirar dúvidas"],
+    features: ["Tudo do Professional", "Formação de gestores e líderes comerciais", "Estratégia de aquisição e crescimento", "Gestão de indicadores e KPIs", "Desenvolvimento de processos comerciais", "Trilhas por cargo e departamento", "Conteúdos internos da empresa, conforme disponibilidade do recurso", "Relatórios consolidados para contas com múltiplos usuários", "Acesso a 1 Mini Expert vinculado a um curso escolhido", "Solicitação ou agendamento de horário específico com mentor, fora do chat, para tirar dúvidas"],
   },
   {
     name: "Elite",
@@ -43,7 +43,7 @@ const academyPlans = [
     description: "Para quem deseja combinar capacitação, inteligência artificial e acompanhamento especializado.",
     badge: "PREMIUM",
     premium: true,
-    features: ["Tudo do Corporate", "Acesso aos Mini Experts de cursos selecionados", "Utilização ampliada do Mentor IA", "Mentoria coletiva ao vivo mensal", "Especialistas convidados em vendas e Growth", "Orientação para implementação comercial", "Plano de desenvolvimento", "Acompanhamento da evolução e aplicação dos conhecimentos"],
+    features: ["Tudo do Corporate", "Chat com mentor ao vivo disponível 24/7", "Acesso à VANT Platform, plataforma de gestão comercial da VANT", "Download dos PDFs e dos cursos para assistir offline", "Acesso aos Mini Experts de cursos selecionados", "Utilização ampliada do Mentor IA", "Mentoria coletiva ao vivo mensal", "Especialistas convidados em vendas e Growth", "Orientação para implementação comercial", "Plano de desenvolvimento", "Acompanhamento da evolução e aplicação dos conhecimentos"],
   },
 ];
 

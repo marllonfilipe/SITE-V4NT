@@ -22,20 +22,20 @@ const academyPlans = [
     name: "Essential",
     price: "229",
     description: "Para profissionais e empresas que desejam desenvolver os fundamentos comerciais.",
-    features: ["Biblioteca de cursos comerciais", "Trilhas de aprendizagem", "Cursos de vendas, prospecção e negociação", "Certificados de conclusão", "Acompanhamento individual de progresso"],
+    features: ["Biblioteca de cursos comerciais", "Trilhas de aprendizagem", "Cursos de vendas, prospecção e negociação", "Certificados de conclusão", "Acompanhamento individual de progresso", "Acesso a novos cursos 30 dias após o lançamento"],
   },
   {
     name: "Professional",
     price: "329",
     description: "Para quem deseja desenvolver a capacidade de execução comercial.",
     badge: "RECOMENDADO",
-    features: ["Tudo do Essential", "Trilhas por função comercial", "Formação em prospecção B2B e Social Selling", "Gestão de pipeline e funil de vendas", "Copywriting e abordagem comercial", "Avaliações e desafios práticos", "Relatórios de aprendizagem, quando aplicável à conta", "Mentor IA generalista da VANT", "Download dos PDFs dos cursos"],
+    features: ["Tudo do Essential", "Trilhas por função comercial", "Formação em prospecção B2B e Social Selling", "Gestão de pipeline e funil de vendas", "Copywriting e abordagem comercial", "Avaliações e desafios práticos", "Relatórios de aprendizagem, quando aplicável à conta", "Mentor IA generalista da VANT", "Download dos PDFs dos cursos", "Acesso a novos cursos 15 dias após o lançamento"],
   },
   {
     name: "Corporate",
     price: "449",
     description: "Para profissionais e organizações que desejam aprofundar a gestão e estruturação comercial.",
-    features: ["Tudo do Professional", "Formação de gestores e líderes comerciais", "Estratégia de aquisição e crescimento", "Gestão de indicadores e KPIs", "Desenvolvimento de processos comerciais", "Trilhas por cargo e departamento", "Conteúdos internos da empresa, conforme disponibilidade do recurso", "Relatórios consolidados para contas com múltiplos usuários", "Acesso a 1 Mini Expert vinculado a um curso escolhido", "Solicitação ou agendamento de horário específico com mentor, fora do chat, para tirar dúvidas"],
+    features: ["Tudo do Professional", "Formação de gestores e líderes comerciais", "Estratégia de aquisição e crescimento", "Gestão de indicadores e KPIs", "Desenvolvimento de processos comerciais", "Trilhas por cargo e departamento", "Conteúdos internos da empresa, conforme disponibilidade do recurso", "Relatórios consolidados para contas com múltiplos usuários", "Acesso a 1 Mini Expert vinculado a um curso escolhido", "Solicitação ou agendamento de horário específico com mentor, fora do chat, para tirar dúvidas", "Acesso a novos cursos no lançamento"],
   },
   {
     name: "Elite",

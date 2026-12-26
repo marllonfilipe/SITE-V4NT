@@ -71,7 +71,7 @@ const miniExpertPlans = [
     name: "Business",
     price: "897",
     description: "Para empresas e profissionais que desejam ampliar o acompanhamento inteligente em diferentes áreas de capacitação comercial.",
-    features: ["Até 7 Mini Experts de cursos diferentes", "Especialistas vinculados às respectivas formações", "Acesso compartilhado entre usuários autorizados", "Simulações comerciais avançadas", "Exercícios e atividades personalizadas", "Aprofundamento das metodologias ensinadas", "Relatórios de utilização por especialista, quando disponíveis", "Gestão centralizada dos especialistas contratados"],
+    features: ["Até 7 Mini Experts de cursos diferentes", "Especialistas vinculados às respectivas formações", "Acesso compartilhado entre usuários autorizados", "Simulações comerciais avançadas", "Exercícios e atividades personalizadas", "Aprofundamento das metodologias ensinadas", "Relatórios de utilização por especialista, quando disponíveis", "Gestão centralizada dos especialistas contratados", "Acesso a 1 Mini Expert de Business English para aprender termos, expressões e conceitos em inglês aplicados a vendas, marketing, gestão, tecnologia e negócios"],
   },
 ];
 

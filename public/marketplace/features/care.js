@@ -75,31 +75,74 @@
     const idx = status === "resolved" || status === "closed" ? 3 : status === "financial_review" || status === "resolving" ? 2 : status === "ai" || status === "human" || status === "waiting_customer" ? 1 : 0;
     return `<div class="care-timeline">${["Aberto", "Em atendimento", "Em análise", "Resolvido"].map((label, i) => `<div class="care-step ${i <= idx ? "on" : ""}">${label}</div>`).join("")}</div>`;
   }
+  const careTopicIcons = {
+    pagamentos: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>',
+    assinaturas: '<path d="M3 12l9-9h8v8l-9 9z"/>',
+    produtos: '<path d="M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z"/>',
+    acesso: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    reembolsos: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    cancelamentos: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
+    reclamacoes: '<path d="M5 5h14v10H10l-5 4z"/>',
+    outros: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+  };
+  function careSvg(key) {
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${careTopicIcons[key] || careTopicIcons.outros}</svg>`;
+  }
   function ticketList() {
     const list = state.tickets.filter((t) => state.ticketFilter === "all" ? true : state.ticketFilter === "open" ? !["resolved", "closed"].includes(t.status) : state.ticketFilter === "refund" ? t.category === "reembolsos" : ["resolved", "closed"].includes(t.status));
-    return list.length ? list.map((t) => `<button data-care-ticket="${esc(t.id)}" aria-current="${t.id === state.current}"><span class="avatar">${typeof vantIcon === "function" ? vantIcon("care", 16) : "V"}</span><span><b>${esc(t.subject)}</b><small>${esc(t.protocol)} · ${esc(statusLabel[t.status] || t.status)}</small></span></button>`).join("") : `<div class="locked-conversation"><span class="avatar">${typeof vantIcon === "function" ? vantIcon("care", 16) : "V"}</span><span><b>Nenhum chamado</b><small>Abra um atendimento ao lado.</small></span></div>`;
+    if (!list.length) return `<div class="care-ticket-empty"><b>Nenhum chamado encontrado</b><small>Descreva o que aconteceu ao lado para iniciar um atendimento com protocolo.</small></div>`;
+    return list.map((t) => {
+      const tagCls = ["resolved", "closed"].includes(t.status) ? "g" : t.status === "financial_review" ? "m" : "";
+      return `<button type="button" class="care-ticket-row" data-care-ticket="${esc(t.id)}" aria-current="${t.id === state.current}"><div class="care-ticket-top"><b>${esc(t.protocol)}</b><span class="tag ${tagCls}">${esc((statusLabel[t.status] || t.status).toUpperCase())}</span></div><div class="care-ticket-subj">${esc(t.subject)}</div><div class="care-ticket-meta">${esc(t.category || "atendimento")} · ${fmt(t.updatedAt)}</div></button>`;
+    }).join("");
   }
   function homeHtml() {
-    return `<div class="care-home"><span class="tag">VANT CARE</span><h1 style="margin:0;font-size:clamp(26px,3.6vw,38px);letter-spacing:-.035em">Como podemos ajudar?</h1><p class="care-muted" style="margin:0">Fale com o assistente, acompanhe seus chamados ou peça um reembolso. Todo atendimento tem protocolo.</p>
-    <div class="care-quick">${quickPrompts.map((p) => `<button class="chip" type="button" data-care-quick="${esc(p)}">${esc(p)}</button>`).join("")}</div>
-    <form id="care-new-form" style="display:grid;gap:12px">
-      <div class="care-cats">${categories.map(([id, label, desc]) => `<button type="button" class="care-cat" data-care-category="${id}" aria-pressed="${state.category === id}"><b>${esc(label)}</b><small>${esc(desc)}</small></button>`).join("")}</div>
-      <label class="fld">Assunto<input id="care-subject" maxlength="160" required placeholder="Ex.: não consigo acessar minha compra"></label>
-      <label class="fld">Descreva o que aconteceu<textarea id="care-description" maxlength="4000" rows="4" required placeholder="Explique com suas palavras e, se houver, escolha o pedido relacionado."></textarea></label>
-      <label class="fld">Pedido relacionado<select id="care-order"><option value="">Não relacionado a um pedido</option>${state.orders.map((o) => `<option value="${esc(o.orderId)}">${esc(o.title || o.orderId)} · ${esc(o.status)}</option>`).join("")}</select></label>
-      <div class="btns"><button class="btn p" type="submit">Conversar com o assistente</button><button class="btn s" type="button" data-care-view="refund">Solicitar reembolso</button></div>
-    </form></div>`;
+    const topics = [
+      ["pagamentos", "Pagamentos e cobranças", "Cobranças, comprovantes e pendências"],
+      ["assinaturas", "Assinaturas", "Plano, renovação e troca"],
+      ["produtos", "Produtos e cursos", "Mentorias, aulas e Mini Experts"],
+      ["acesso", "Problemas de acesso", "Login, liberação e permissões"],
+      ["reembolsos", "Solicitação de reembolso", "Peça a análise de uma compra"],
+      ["cancelamentos", "Cancelamentos", "Cancele um plano"],
+      ["reclamacoes", "Reclamações", "Conte o que não saiu bem"],
+      ["outros", "Outros assuntos", "Algo diferente"]
+    ];
+    return `<div class="care-zip-left">
+      <div class="care-zip-hero"><span class="tag">VANT CARE</span><h1>Como podemos ajudar?</h1><p>Fale com o assistente, acompanhe seus chamados ou peça um reembolso. Todo atendimento tem protocolo e acompanhamento.</p></div>
+      <form id="care-new-form" class="care-prompt-box">
+        <textarea id="care-description" rows="2" maxlength="4000" required placeholder="Descreva o que aconteceu, com suas palavras"></textarea>
+        <div class="care-prompt-row">
+          <div class="care-prompt-left">
+            <select id="care-order" class="zchat-pill" aria-label="Pedido relacionado"><option value="">Anexar pedido (opcional)</option>${state.orders.map((o) => `<option value="${esc(o.orderId)}">${esc(o.title || o.orderId)} · ${esc(o.status)}</option>`).join("")}</select>
+          </div>
+          <button class="btn p sm" type="submit">Conversar com o assistente</button>
+        </div>
+      </form>
+      <div class="care-quick-pills">${quickPrompts.map((p) => `<button class="care-qpill" type="button" data-care-quick="${esc(p)}">${esc(p)}</button>`).join("")}</div>
+      <div>
+        <h2 class="care-topics-ttl">Escolha um assunto</h2>
+        <div class="care-topic-grid">${topics.map(([id, label, desc]) => `<button type="button" class="care-topic-card ${state.category === id ? "on" : ""}" data-care-category="${id}" ${id === "reembolsos" ? 'data-care-view="refund"' : ""} aria-pressed="${state.category === id}"><span class="care-topic-ico">${careSvg(id)}</span><div><b>${esc(label)}</b><small>${esc(desc)}</small></div></button>`).join("")}</div>
+      </div>
+    </div>`;
   }
   function chatHtml() {
     const ticket = state.detail?.ticket; if (!ticket) return homeHtml();
-    const handoffCard = ticket.status === "human" ? `<div class="care-summary"><span class="tag">RESUMO GERADO PELA IA</span><div><span>Protocolo</span><b>${esc(ticket.protocol)}</b></div><div><span>Problema</span><b>${esc(ticket.subject)}</b></div><div><span>Resumo</span><b>${esc(ticket.aiSummary || "Transferência solicitada pelo cliente.")}</b></div></div>` : "";
-    return `<div class="care-detail"><div class="support-top"><div><span class="tag m">${esc(ticket.protocol)}</span><h2 style="margin:6px 0 2px">${esc(ticket.subject)}</h2><small>${esc(statusLabel[ticket.status] || ticket.status)} · atualizado ${fmt(ticket.updatedAt)}</small></div><button class="btn s sm" data-care-handoff>Falar com uma pessoa</button></div>
-    ${timelineHtml(ticket.status)}
-    <div class="care-checks"><span class="tag g">✓ Assinatura verificada</span><span class="tag g">✓ Pagamento consultado</span><span class="tag m">Acesso checado</span></div>
-    ${handoffCard}
-    <div class="support-log">${(state.detail.messages || []).filter((m) => !m.internal).map((m) => `<div class="support-msg ${m.authorRole === "customer" ? "me" : m.authorRole === "ai" ? "system" : ""}"><div><b>${m.authorRole === "customer" ? "Você" : m.authorRole === "ai" ? "VANT Care IA" : "Equipe VANT Care"}</b><p>${esc(m.body)}</p><small>${fmt(m.createdAt)}</small></div></div>`).join("")}</div>
-    <small class="care-muted">Não é possível marcar o chamado como resolvido sem a sua confirmação.</small>
-    <form class="support-compose" id="care-message-form"><textarea id="care-message" rows="2" maxlength="4000" placeholder="Escreva sua mensagem…" aria-label="Mensagem para o VANT Care"></textarea><button type="submit" aria-label="Enviar mensagem">↑</button></form></div>`;
+    const msgs = (state.detail.messages || []).filter((m) => !m.internal);
+    const sparkle = `<span class="zchat-ai-av grad"><svg width="15" height="15" viewBox="0 0 24 24" fill="#111" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></span>`;
+    const checkSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cd47e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
+    const statusCard = `<div class="care-status-card"><div><span>Protocolo</span><b>${esc(ticket.protocol)}</b></div><div><span>Assunto</span><b>${esc(ticket.subject)}</b></div><div><span>Status</span><b style="color:#7fe3a1">${esc(statusLabel[ticket.status] || ticket.status)}</b></div></div>`;
+    const protoBanner = `<div class="care-proto-banner">${checkSvg}<div><small>Protocolo</small><b>${esc(ticket.protocol)}</b></div><span class="tag">${esc((statusLabel[ticket.status] || ticket.status).toUpperCase())}</span></div>`;
+    return `<div class="zchat-shell care-chat-shell"><section class="zchat-main">
+      <div class="zchat-top"><div class="zchat-top-l"><button class="p-back" type="button" data-care-view="home" aria-label="Voltar" title="Voltar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><div class="zchat-title">VANT Care <span>· Assistente</span></div><span class="tag" style="margin-left:6px">IA</span></div><button class="btn s sm" type="button" data-care-handoff>Falar com uma pessoa</button></div>
+      <div class="zchat-feed"><div class="zchat-col">
+        ${msgs.map((m, idx) => m.authorRole === "customer"
+          ? `<div class="zchat-user-bubble">${esc(m.body)}</div>`
+          : `<div class="zchat-ai-row">${sparkle}<div class="zchat-ai-body"><p>${esc(m.body)}</p>${idx === 1 ? `<div class="care-check-list"><span>${checkSvg}Consultei suas assinaturas</span><span>${checkSvg}Consultei o status do pagamento</span><span>${checkSvg}Verifiquei a liberação de acesso</span></div>${statusCard}${protoBanner}` : ""}</div></div>`
+        ).join("")}
+        <div class="zchat-note" style="text-align:left">Não é possível marcar o chamado como resolvido sem a sua confirmação.</div>
+      </div></div>
+      <div class="zchat-foot"><div class="zchat-col"><form class="zchat-box" id="care-message-form"><textarea id="care-message" rows="2" maxlength="4000" placeholder="Escreva sua mensagem ou anexe um comprovante" aria-label="Mensagem para o VANT Care"></textarea><div class="zchat-box-row"><button class="zchat-pill" type="button" data-care-view="refund">Solicitar reembolso</button><button class="zchat-send" type="submit" aria-label="Enviar mensagem"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form><div class="zchat-note">O assistente orienta e abre chamados, mas não aprova reembolsos. O VANT Care nunca solicita cartão, CVV ou senha.</div></div></div>
+    </section></div>`;
   }
   function refundWizardHtml() {
     const step = state.refundStep;
@@ -110,28 +153,33 @@
     else if (step === 2) body = reasons.map((r) => `<button type="button" class="consult-opt" data-rf-reason="${esc(r)}" aria-pressed="${state.refundReason === r}"><b>${esc(r)}</b><span>${state.refundReason === r ? "✓" : ""}</span></button>`).join("");
     else if (step === 3) body = `<label class="fld">Conte o que aconteceu<textarea id="rf-desc" rows="5" maxlength="2000" placeholder="Descreva o problema com o máximo de detalhes">${esc(state.refundDesc)}</textarea></label>`;
     else body = `<div class="care-summary"><div><span>Pedido</span><b>${esc(state.refundOrderId || "—")}</b></div><div><span>Motivo</span><b>${esc(state.refundReason)}</b></div><div><span>Detalhes</span><b>${esc(state.refundDesc || "—")}</b></div></div><small class="care-muted">A solicitação é analisada pela equipe e executada somente pelo backend autorizado.</small>`;
-    return `<div class="care-wizard"><div class="support-top"><div><span class="tag">FINANCIAL CARE</span><h2 style="margin:6px 0 0">Solicitar reembolso</h2></div><button class="btn s sm" data-care-view="home">← Voltar</button></div>
+    return `<div class="care-wizard"><div class="support-top"><div><span class="tag">FINANCIAL CARE</span><h2 style="margin:6px 0 0">Solicitar reembolso</h2></div><button class="p-back" type="button" data-care-view="home" aria-label="Voltar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button></div>
     <div class="care-wiz-steps">${steps.map((s, i) => `<span class="tag ${step === i + 1 ? "" : step > i + 1 ? "g" : "m"}">${s}</span>`).join("")}</div>
     ${body}
     <div class="btns">${step > 1 ? `<button class="btn s sm" type="button" data-rf-step="${step - 1}">Voltar</button>` : ""}${step < 4 ? `<button class="btn p sm" type="button" data-rf-step="${step + 1}">Continuar</button>` : `<button class="btn p sm" type="button" data-rf-submit>Confirmar solicitação</button>`}</div></div>`;
-  }
-  function refundListHtml() {
-    return `<section class="care-refunds"><div class="support-top"><div><span class="eyebrow">REEMBOLSOS</span><h3 style="margin:4px 0 0">Solicitações</h3></div><span class="tag m">${state.refunds.length}</span></div>${state.refunds.length ? state.refunds.map((r) => `<article style="padding:10px 0;border-bottom:1px solid var(--border)"><b>${esc(r.orderId)}</b><small style="display:block;color:var(--steel)">${esc(r.reason)} · ${fmt(r.createdAt)}</small><span class="tag m" style="margin-top:6px">${esc(refundLabel[r.status] || r.status)}</span></article>`).join("") : `<p class="care-muted">Nenhuma solicitação registrada.</p>`}<button class="btn s sm" style="width:100%;margin-top:12px" data-care-view="refund">Solicitar reembolso</button></section>`;
   }
   function render() {
     document.body.dataset.page = "home"; document.body.dataset.v = "care";
     const main = document.querySelector("#main"); if (!main) return;
     const hero = document.querySelector("#hero"); if (hero) hero.style.display = "none";
-    const center = state.view === "refund" ? refundWizardHtml() : state.view === "chat" && state.detail ? chatHtml() : homeHtml();
-    main.innerHTML = `<div class="care-shell">
-      <section class="care-main-zip">${center}</section>
-      <aside class="care-side-zip">
-        <div class="pn">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Meus chamados</b><button class="btn s sm" data-care-view="home">＋ Novo</button></div>
-          <div class="cat-chips" style="flex-wrap:wrap">${[["all", "Todos"], ["open", "Abertos"], ["refund", "Reembolsos"], ["done", "Resolvidos"]].map(([k, l]) => `<button class="chip" style="min-height:32px;padding:0 10px;font-size:11px" data-care-tfilter="${k}" aria-pressed="${state.ticketFilter === k}">${l}</button>`).join("")}</div>
-          <div class="support-list" style="padding:0;border:0;background:transparent">${ticketList()}</div>
+    if (state.view === "chat" && state.detail) {
+      main.innerHTML = chatHtml();
+      return;
+    }
+    const left = state.view === "refund" ? refundWizardHtml() : homeHtml();
+    main.innerHTML = `<div class="care-zip-shell">
+      ${left}
+      <aside class="care-zip-side">
+        <div class="pn care-tickets-pn">
+          <div class="care-tickets-head"><b>Meus chamados</b><button class="lk" type="button" data-care-tfilter="all">Ver todos</button></div>
+          <div class="cat-chips" style="margin-bottom:6px">${[["all", "Todos"], ["open", "Abertos"], ["refund", "Reembolsos"], ["done", "Resolvidos"]].map(([k, l]) => `<button class="chip" type="button" data-care-tfilter="${k}" aria-pressed="${state.ticketFilter === k}">${l}</button>`).join("")}</div>
+          <div class="care-ticket-list">${ticketList()}</div>
         </div>
-        <div class="pn">${refundListHtml()}<div class="care-trust" style="margin-top:12px"><b>Atendimento protegido</b><span class="care-muted" style="display:block;margin-top:4px">Seus dados de pagamento são consultados apenas pelo backend autorizado. O VANT Care nunca solicita cartão, CVV ou senha.</span></div></div>
+        <div class="pn care-human-pn">
+          <div class="care-human-head"><span class="care-human-av">${typeof vantIcon === "function" ? vantIcon("mentor-live", 20) : "E"}</span><div><b>Prefere falar com uma pessoa?</b><small>Você pode pedir atendimento humano a qualquer momento.</small></div></div>
+          <button class="btn s" type="button" data-care-quick="Preciso falar com um atendente humano da equipe VANT." style="width:100%">Falar com a equipe</button>
+          <small class="care-muted" style="font-size:11.5px;line-height:1.45">O VANT Care nunca solicita cartão, CVV ou senha.</small>
+        </div>
       </aside>
     </div>`;
   }
@@ -235,8 +283,8 @@
       event.preventDefault(); const input = document.querySelector("#care-message"), text = input?.value.trim(); if (!text || !state.current) return;
       input.disabled = true; try { await apiSendMessage(state.current, text, false); await loadCustomer(); render(); } catch (e) { toast(e?.message || "Não foi possível enviar."); input.disabled = false; }
     } else if (event.target.id === "care-new-form") {
-      event.preventDefault(); const subject = document.querySelector("#care-subject")?.value.trim(), description = document.querySelector("#care-description")?.value.trim(), orderId = document.querySelector("#care-order")?.value || "";
-      if (!subject || !description) return;
+      event.preventDefault(); const description = document.querySelector("#care-description")?.value.trim() || "", subject = document.querySelector("#care-subject")?.value.trim() || description.slice(0, 80), orderId = document.querySelector("#care-order")?.value || "";
+      if (!description) return;
       try { const result = await apiCreateTicket({ category: state.category, subject, description, orderId, priority: state.category === "reembolsos" ? "high" : "normal" }); await loadCustomer(); state.current = result.id; state.detail = await apiGetTicket(result.id); state.view = "chat"; render(); toast(`Chamado ${result.protocol} aberto.`); } catch (e) { toast(e?.message || "Não foi possível abrir o chamado."); }
     }
   });

@@ -531,6 +531,10 @@ body:not([data-v="home"]) #hero,body[data-page="acc"] #hero,body[data-page="co"]
 .modal{background:#141414!important;border:1px solid #262626!important;border-radius:22px!important}
 .modal .buy{background:#101010!important;border:1px solid #262626!important;border-radius:16px!important}
 /* Exact Zip 1:1 Design Overrides */
+.brand .brand-logo-img{height:30px;width:auto;display:block;object-fit:contain}
+.brand .brand-symbol-img{display:none;height:26px;width:auto;object-fit:contain}
+.logo{background-image:url('/images/vant-logo-full.png')!important;background-size:contain!important;background-repeat:no-repeat!important;background-position:center!important}
+@media(max-width:760px){.brand .brand-logo-img{display:none}.brand .brand-symbol-img{display:block}}
 .brand .vant-wordmark,.vant-wordmark{font-size:30px;font-weight:800!important;color:#ff7a00!important;letter-spacing:-1px;line-height:1;text-transform:lowercase;font-family:'Inter',system-ui,sans-serif;user-select:none}
 .btn.p,.btn.solid{background:#ff7a00!important;border:1px solid #ff7a00!important;color:#111!important;font-weight:700!important;box-shadow:none!important}
 .btn.p:hover,.btn.solid:hover{background:#ff8f26!important;border-color:#ff8f26!important}
@@ -564,7 +568,7 @@ body:not([data-v="home"]) #hero,body[data-page="acc"] #hero,body[data-page="co"]
 <symbol id="sym" viewBox="0 0 198 100"><path fill="url(#g)" fill-rule="evenodd" d="M0 0H29L60.4 54.5L92 0H120L60.4 100Z M137.8 0.6L197.2 100H79Z M137.8 39L163.5 82.4H112Z"/></symbol></defs></svg>
 
 <header>
-  <div class="brand"><span class="vant-wordmark" role="img" aria-label="VANT">vant</span></div>
+  <div class="brand"><img class="brand-logo-img" src="/images/vant-logo-full.png" alt="VANT"><img class="brand-symbol-img" src="/images/vant-symbol-va.png" alt="VANT"></div>
   <nav aria-label="Principal"><button data-v="home" aria-current="true">Início</button><button data-v="lib">Minha biblioteca</button><button data-v="experts">Mini Experts</button><button data-v="plans">Assinaturas</button><button data-v="mentor">Mentor IA</button><button data-v="support">Mentor ao vivo</button><button data-v="care">VANT Care</button></nav>
   <div class="srch"><button data-act="srch" aria-label="Buscar">&#9906;</button><input id="q" placeholder="Mentorias, mentores, temas" aria-label="Buscar" autocomplete="off"><div class="srch-drop" id="srch-drop" hidden></div></div><div class="me"><div class="pw"><button class="pbtn" id="pbtn" data-act="pm" aria-haspopup="menu" aria-expanded="false" aria-label="Menu do perfil"><span class="avatar" id="av">M</span><span class="pn" id="pn">Marllon</span>▾</button><div class="pmenu" id="pm" role="menu" hidden></div></div></div>
 </header>

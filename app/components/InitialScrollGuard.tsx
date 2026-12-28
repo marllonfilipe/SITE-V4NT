@@ -7,7 +7,15 @@ export function InitialScrollGuard() {
     const previousRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
 
-    if (window.location.hash) {
+    const hash = window.location.hash;
+    const isStaleAcademyHash =
+      window.location.pathname === "/" &&
+      (hash.startsWith("#academy-") || Boolean(document.querySelector(".academy-page-embedded :target")));
+
+    if (isStaleAcademyHash) {
+      window.location.hash = "inicio";
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    } else if (hash) {
       return () => {
         window.history.scrollRestoration = previousRestoration;
       };

@@ -11,8 +11,16 @@
   margin-top: clamp(1rem, 2.8vw, 2.5rem);
 }
 
-.academy-page-embedded:not(:has(:target)),
-.institutional-content:has(+ .academy-page-embedded :target) {
+.site-header[data-showing-academy="false"] ~ .academy-page-embedded,
+.academy-page-embedded:not(:has(:target)) {
+  display: none;
+}
+
+.site-header[data-showing-academy="true"] ~ .academy-page-embedded {
+  display: block;
+}
+
+.site-header[data-showing-academy="true"] ~ .institutional-content {
   display: none;
 }
 

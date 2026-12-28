@@ -73,7 +73,7 @@ function player(id,li){
  pl.dataset.id=id;pl.dataset.li=li;$("#ov").classList.remove("on");
 }
 document.addEventListener("click",e=>{const t=e.target.closest("button,.card");if(!t)return;const d=t.dataset;
- if(d.v){clearTimeout(timer);playerSide="lessons";$("#pl").classList.remove("on");view=d.v;document.querySelectorAll("nav button[data-v]").forEach(b=>b.setAttribute("aria-current",b.dataset.v===d.v));render();scrollTo(0,0)}
+ if(d.v){clearTimeout(timer);playerSide="lessons";$("#pl").classList.remove("on");document.body.dataset.page="home";view=d.v;document.querySelectorAll("nav button[data-v]").forEach(b=>b.setAttribute("aria-current",b.dataset.v===d.v));render();scrollTo(0,0)}
  else if(d.close!==undefined)$("#ov").classList.remove("on");
  else if(d.play){playerSide="lessons";player(d.play)}
  else if(d.id)detail(d.id);

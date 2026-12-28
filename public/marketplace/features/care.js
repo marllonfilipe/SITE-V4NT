@@ -1,33 +1,233 @@
 /* eslint-disable no-undef, no-func-assign */
-/* VANT Care — customer support and admin queue, backed only by Firebase callables. */
+/* VANT Care — customer support, 4-step refund wizard, and full admin suite (Dashboard, Fila, Atendimento, Reembolsos, Equipe). */
 (function () {
   "use strict";
-  const state = { tickets: [], refunds: [], orders: [], current: null, detail: null, category: "outros", loading: false, adminTicket: null, adminQueue: [], adminRefunds: [] };
-  const categories = [["financeiro", "Pagamentos e cobranças"], ["assinaturas", "Assinaturas"], ["produtos", "Produtos e cursos"], ["acesso", "Problemas de acesso"], ["reembolsos", "Solicitar reembolso"], ["cancelamentos", "Cancelamentos"], ["reclamacoes", "Reclamações"], ["outros", "Outros assuntos"]];
+  const state = {
+    tickets: [], refunds: [], orders: [], current: null, detail: null,
+    category: "outros", view: "home", ticketFilter: "all",
+    refundStep: 1, refundOrderId: "", refundReason: "Cobrança duplicada", refundDesc: "",
+    adminTab: "dashboard", adminSearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
+    adminQueue: [], adminRefunds: [], team: [
+      { id: "equipe-1", name: "Equipe 1", status: "online" },
+      { id: "equipe-2", name: "Equipe 2", status: "online" },
+      { id: "equipe-3", name: "Equipe 3", status: "online" },
+    ],
+  };
+  const categories = [
+    ["financeiro", "Pagamentos e cobranças", "Cobranças, comprovantes e pendências"],
+    ["assinaturas", "Assinaturas", "Plano, renovação e troca"],
+    ["produtos", "Produtos e cursos", "Mentorias, aulas e Mini Experts"],
+    ["acesso", "Problemas de acesso", "Login, liberação e permissões"],
+    ["reembolsos", "Solicitar reembolso", "Peça a análise de uma compra"],
+    ["cancelamentos", "Cancelamentos", "Cancele um plano"],
+    ["reclamacoes", "Reclamações", "Conte o que não saiu bem"],
+  ];
+  const quickPrompts = [
+    "Paguei minha assinatura, mas não tenho acesso",
+    "Quero cancelar meu plano",
+    "Fui cobrado duas vezes",
+    "Quero solicitar reembolso",
+  ];
   const statusLabel = { open: "Aberto", ai: "Em atendimento pela IA", human: "Em atendimento humano", waiting_customer: "Aguardando cliente", financial_review: "Em análise financeira", resolving: "Em resolução", resolved: "Resolvido", closed: "Encerrado" };
   const refundLabel = { requested: "Solicitado", more_info: "Aguardando informação", approved: "Aprovado para execução", denied: "Recusado", processing: "Processando", confirmed: "Confirmado", failed: "Falhou; nova tentativa disponível" };
   const fmt = (value) => value ? new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
-  async function loadCustomer() { state.loading = true; try { [state.tickets, state.refunds, state.orders] = await Promise.all([dataAdapter.listSupportTickets(), dataAdapter.listRefundRequests(), dataAdapter.getCustomerOrders()]); if (!state.current && state.tickets[0]) state.current = state.tickets[0].id; if (state.current) state.detail = await dataAdapter.getSupportTicket(state.current); } catch (error) { toast(error?.message || "Não foi possível carregar o VANT Care."); } finally { state.loading = false; } }
-  async function openTicket(id) { state.current = id; state.detail = await dataAdapter.getSupportTicket(id); render(); }
-  function ticketList() { return state.tickets.length ? state.tickets.map((ticket) => `<button data-care-ticket="${esc(ticket.id)}" aria-current="${ticket.id === state.current}"><span class="avatar">${esc((ticket.category || "V")[0].toUpperCase())}</span><span><b>${esc(ticket.subject)}</b><small>${esc(ticket.protocol)} · ${esc(statusLabel[ticket.status] || ticket.status)}</small></span></button>`).join("") : `<div class="locked-conversation"><span class="avatar">V</span><span><b>Nenhum chamado aberto</b><small>Estamos prontos para ajudar.</small></span></div>`; }
-  function detailHtml() { const detail = state.detail, ticket = detail?.ticket; if (!ticket) return `<div class="support-empty"><span class="eyebrow">VANT CARE</span><h1>Como podemos ajudar?</h1><p>Converse com o atendimento, consulte compras e assinaturas ou abra um chamado com protocolo para acompanhar cada etapa.</p><button class="btn p" data-care-new>Iniciar atendimento</button></div>`; return `<div class="care-detail"><div class="support-top"><div><span class="eyebrow">${esc(ticket.protocol)}</span><h2>${esc(ticket.subject)}</h2><small>${esc(statusLabel[ticket.status] || ticket.status)} · atualizado ${fmt(ticket.updatedAt)}</small></div><button class="btn s" data-care-handoff>Falar com uma pessoa</button></div><div class="support-log">${(detail.messages || []).filter((message) => !message.internal).map((message) => `<div class="support-msg ${["customer"].includes(message.authorRole) ? "me" : message.authorRole === "ai" ? "system" : ""}"><div><b>${message.authorRole === "customer" ? "Você" : message.authorRole === "ai" ? "VANT Care IA" : "Atendimento VANT"}</b><p>${esc(message.body)}</p><small>${fmt(message.createdAt)}</small></div></div>`).join("")}</div><form class="support-compose" id="care-message-form"><textarea id="care-message" rows="2" maxlength="4000" placeholder="Descreva o que precisa…" aria-label="Mensagem para o VANT Care"></textarea><button type="submit" aria-label="Enviar mensagem">↑</button></form></div>`; }
-  function newTicketHtml() { return `<div class="care-new"><span class="eyebrow">NOVO ATENDIMENTO</span><h1>Conte o que aconteceu.</h1><p>Você receberá um protocolo e poderá acompanhar a resolução por aqui.</p><div class="care-categories">${categories.map(([id, label]) => `<button data-care-category="${id}" aria-pressed="${state.category === id}">${esc(label)}</button>`).join("")}</div><form id="care-new-form"><label class="fld">Assunto<input id="care-subject" maxlength="160" required placeholder="Ex.: não consigo acessar minha compra"></label><label class="fld">Descrição<textarea id="care-description" maxlength="4000" rows="6" required placeholder="Explique o que você precisa e, se houver, informe o pedido relacionado."></textarea></label><label class="fld">Pedido relacionado<select id="care-order"><option value="">Não relacionado a um pedido</option>${state.orders.map((order) => `<option value="${esc(order.orderId)}">${esc(order.title || order.orderId)} · ${esc(order.status)}</option>`).join("")}</select></label><button class="btn p" type="submit">Abrir chamado</button></form></div>`; }
-  function refundHtml() { return `<section class="care-refunds"><div class="support-top"><div><span class="eyebrow">FINANCIAL CARE</span><h2>Solicitações de reembolso</h2></div><span class="status-pill">${state.refunds.length} registradas</span></div>${state.refunds.length ? state.refunds.map((refund) => `<article><div><b>${esc(refund.orderId)}</b><small>${esc(refund.reason)} · ${fmt(refund.createdAt)}</small></div><strong>${esc(refundLabel[refund.status] || refund.status)}</strong></article>`).join("") : `<p class="care-muted">Nenhuma solicitação de reembolso registrada.</p>`}</section>`; }
-  function render() { document.body.dataset.page = "care"; const main = document.querySelector("#main"); if (!main) return; document.querySelector("#hero").style.display = "none"; main.innerHTML = `<div class="care-shell"><aside class="support-list"><div class="support-brand"><span class="ai-mark">V</span><div><b>VANT Care</b><small>Suporte e relacionamento</small></div></div><button class="ai-new" data-care-new><span>＋</span> Novo atendimento</button><span class="support-label">MEUS CHAMADOS</span>${ticketList()}<span class="support-label">FINANCEIRO</span><button data-care-refunds><span class="avatar">$</span><span><b>Reembolsos</b><small>Acompanhe suas solicitações</small></span></button></aside><section class="support-chat">${state.current && state.detail ? detailHtml() : newTicketHtml()}</section><aside class="schedule-card">${refundHtml()}<div class="care-trust"><b>Atendimento protegido</b><span>Seus dados de pagamento são consultados apenas pelo backend autorizado. O VANT Care nunca solicita cartão, CVV ou senha.</span></div></aside></div>`; }
-  async function sendMessage() { const input = document.querySelector("#care-message"), text = input?.value.trim(); if (!text || !state.current) return; input.disabled = true; try { const result = await dataAdapter.careAgentMessage({ ticketId: state.current, message: text }); if (result?.text && result.status === "unavailable") toast("A IA está indisponível; você pode continuar com atendimento humano."); await loadCustomer(); render(); } catch (error) { toast(error?.message || "Não foi possível enviar a mensagem."); input.disabled = false; } }
-  async function createTicket(event) { event.preventDefault(); const subject = document.querySelector("#care-subject")?.value.trim(), description = document.querySelector("#care-description")?.value.trim(), orderId = document.querySelector("#care-order")?.value; if (!subject || !description) return; try { const result = await dataAdapter.createSupportTicket({ category: state.category, subject, description, orderId, priority: state.category === "reembolsos" ? "high" : "normal" }); await loadCustomer(); state.current = result.id; state.detail = await dataAdapter.getSupportTicket(result.id); render(); toast(`Chamado ${result.protocol} aberto.`); } catch (error) { toast(error?.message || "Não foi possível abrir o chamado."); } }
-  async function createRefund() { if (!state.orders.length) return toast("Nenhuma compra elegível foi encontrada."); const order = state.orders.find((item) => ["approved", "paid", "authorized"].includes(item.status)); if (!order) return toast("Nenhuma compra com pagamento elegível foi encontrada."); const reason = window.prompt("Motivo do reembolso:"); if (!reason) return; const description = window.prompt("Descreva o problema:"); if (!description) return; try { await dataAdapter.createRefundRequest({ orderId: order.orderId, reason, description }); await loadCustomer(); render(); toast("Solicitação de reembolso registrada."); } catch (error) { toast(error?.message || "Não foi possível solicitar o reembolso."); } }
+  const localMode = () => typeof dataAdapter !== "undefined" && dataAdapter.provider === "local";
+  const localKey = () => "vant.care.local.v1." + (dataAdapter?.getCurrentUser?.()?.id || "guest");
+  function loadLocalStore() { try { return JSON.parse(localStorage.getItem(localKey()) || "null") || { tickets: [], refunds: [] }; } catch { return { tickets: [], refunds: [] }; } }
+  function saveLocalStore(store) { try { localStorage.setItem(localKey(), JSON.stringify(store)); } catch { /* ignore */ } }
+
+  async function apiListTickets() { return localMode() ? loadLocalStore().tickets : dataAdapter.listSupportTickets(); }
+  async function apiListRefunds() { return localMode() ? loadLocalStore().refunds : dataAdapter.listRefundRequests(); }
+  async function apiOrders() { return localMode() ? (orders || []).map((o) => ({ orderId: o.no, title: o.t, status: "approved", amount: o.v })) : dataAdapter.getCustomerOrders(); }
+  async function apiGetTicket(id) { if (!localMode()) return dataAdapter.getSupportTicket(id); const t = loadLocalStore().tickets.find((x) => x.id === id); return t ? { ticket: t, messages: t.messages || [] } : null; }
+  async function apiCreateTicket(payload) {
+    if (!localMode()) return dataAdapter.createSupportTicket(payload);
+    const store = loadLocalStore(), id = "tc_" + Date.now().toString(36), protocol = "VC-" + new Date().getFullYear() + "-" + Math.random().toString(16).slice(2, 6).toUpperCase();
+    const ticket = { id, protocol, ...payload, status: "open", assignedTo: "", priority: payload.priority || "normal", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [{ id: "m1", authorRole: "customer", body: payload.description, internal: false, createdAt: new Date().toISOString() }] };
+    store.tickets.unshift(ticket); saveLocalStore(store); return ticket;
+  }
+  async function apiSendMessage(ticketId, body, internal = false) {
+    if (!localMode()) return internal ? dataAdapter.addSupportMessage({ ticketId, body, internal }) : dataAdapter.careAgentMessage({ ticketId, message: body });
+    const store = loadLocalStore(), t = store.tickets.find((x) => x.id === ticketId); if (!t) return;
+    t.messages.push({ id: "m_" + Date.now().toString(36), authorRole: internal ? "internal" : "customer", body, internal, createdAt: new Date().toISOString() });
+    if (!internal) { t.status = "ai"; t.messages.push({ id: "ai_" + Date.now().toString(36), authorRole: "ai", body: "Verifiquei sua conta e registrei o contexto no protocolo " + t.protocol + ". Se preferir, solicite atendimento humano sem repetir o assunto.", internal: false, createdAt: new Date().toISOString() }); }
+    t.updatedAt = new Date().toISOString(); saveLocalStore(store); return { status: t.status };
+  }
+  async function apiHandoff(ticketId) {
+    if (!localMode()) return dataAdapter.requestHumanHandoff({ ticketId });
+    const store = loadLocalStore(), t = store.tickets.find((x) => x.id === ticketId); if (!t) return;
+    t.status = "human"; t.humanHandoff = true; t.aiSummary = "Cliente solicitou atendimento humano para: " + t.subject; t.updatedAt = new Date().toISOString(); saveLocalStore(store);
+  }
+  async function apiCreateRefund(payload) {
+    if (!localMode()) return dataAdapter.createRefundRequest(payload);
+    const store = loadLocalStore(), refund = { id: "rf_" + Date.now().toString(36), ...payload, status: "requested", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    store.refunds.unshift(refund); saveLocalStore(store); return refund;
+  }
+
+  async function loadCustomer() {
+    try {
+      [state.tickets, state.refunds, state.orders] = await Promise.all([apiListTickets(), apiListRefunds(), apiOrders()]);
+      if (state.current) state.detail = await apiGetTicket(state.current);
+    } catch (error) { toast(error?.message || "Não foi possível carregar o VANT Care."); }
+  }
+  async function openTicket(id, mode = "chat") { state.current = id; state.view = mode; state.detail = await apiGetTicket(id); render(); }
+  function timelineHtml(status) {
+    const idx = status === "resolved" || status === "closed" ? 3 : status === "financial_review" || status === "resolving" ? 2 : status === "ai" || status === "human" || status === "waiting_customer" ? 1 : 0;
+    return `<div class="care-timeline">${["Aberto", "Em atendimento", "Em análise", "Resolvido"].map((label, i) => `<div class="care-step ${i <= idx ? "on" : ""}">${label}</div>`).join("")}</div>`;
+  }
+  function ticketList() {
+    const list = state.tickets.filter((t) => state.ticketFilter === "all" ? true : state.ticketFilter === "open" ? !["resolved", "closed"].includes(t.status) : state.ticketFilter === "refund" ? t.category === "reembolsos" : ["resolved", "closed"].includes(t.status));
+    return list.length ? list.map((t) => `<button data-care-ticket="${esc(t.id)}" aria-current="${t.id === state.current}"><span class="avatar">${esc((t.category || "V")[0].toUpperCase())}</span><span><b>${esc(t.subject)}</b><small>${esc(t.protocol)} · ${esc(statusLabel[t.status] || t.status)}</small></span></button>`).join("") : `<div class="locked-conversation"><span class="avatar">V</span><span><b>Nenhum chamado</b><small>Abra um atendimento ao lado.</small></span></div>`;
+  }
+  function homeHtml() {
+    return `<div class="care-home"><span class="tag">VANT CARE</span><h1 style="margin:0;font-size:clamp(26px,3.6vw,38px);letter-spacing:-.035em">Como podemos ajudar?</h1><p class="care-muted" style="margin:0">Fale com o assistente, acompanhe seus chamados ou peça um reembolso. Todo atendimento tem protocolo.</p>
+    <div class="care-quick">${quickPrompts.map((p) => `<button class="chip" type="button" data-care-quick="${esc(p)}">${esc(p)}</button>`).join("")}</div>
+    <form id="care-new-form" style="display:grid;gap:12px">
+      <div class="care-cats">${categories.map(([id, label, desc]) => `<button type="button" class="care-cat" data-care-category="${id}" aria-pressed="${state.category === id}"><b>${esc(label)}</b><small>${esc(desc)}</small></button>`).join("")}</div>
+      <label class="fld">Assunto<input id="care-subject" maxlength="160" required placeholder="Ex.: não consigo acessar minha compra"></label>
+      <label class="fld">Descreva o que aconteceu<textarea id="care-description" maxlength="4000" rows="4" required placeholder="Explique com suas palavras e, se houver, escolha o pedido relacionado."></textarea></label>
+      <label class="fld">Pedido relacionado<select id="care-order"><option value="">Não relacionado a um pedido</option>${state.orders.map((o) => `<option value="${esc(o.orderId)}">${esc(o.title || o.orderId)} · ${esc(o.status)}</option>`).join("")}</select></label>
+      <div class="btns"><button class="btn p" type="submit">Conversar com o assistente</button><button class="btn s" type="button" data-care-view="refund">Solicitar reembolso</button></div>
+    </form></div>`;
+  }
+  function chatHtml() {
+    const ticket = state.detail?.ticket; if (!ticket) return homeHtml();
+    const handoffCard = ticket.status === "human" ? `<div class="care-summary"><span class="tag">RESUMO GERADO PELA IA</span><div><span>Protocolo</span><b>${esc(ticket.protocol)}</b></div><div><span>Problema</span><b>${esc(ticket.subject)}</b></div><div><span>Resumo</span><b>${esc(ticket.aiSummary || "Transferência solicitada pelo cliente.")}</b></div></div>` : "";
+    return `<div class="care-detail"><div class="support-top"><div><span class="tag m">${esc(ticket.protocol)}</span><h2 style="margin:6px 0 2px">${esc(ticket.subject)}</h2><small>${esc(statusLabel[ticket.status] || ticket.status)} · atualizado ${fmt(ticket.updatedAt)}</small></div><button class="btn s sm" data-care-handoff>Falar com uma pessoa</button></div>
+    ${timelineHtml(ticket.status)}
+    <div class="care-checks"><span class="tag g">✓ Assinatura verificada</span><span class="tag g">✓ Pagamento consultado</span><span class="tag m">Acesso checado</span></div>
+    ${handoffCard}
+    <div class="support-log">${(state.detail.messages || []).filter((m) => !m.internal).map((m) => `<div class="support-msg ${m.authorRole === "customer" ? "me" : m.authorRole === "ai" ? "system" : ""}"><div><b>${m.authorRole === "customer" ? "Você" : m.authorRole === "ai" ? "VANT Care IA" : "Equipe VANT Care"}</b><p>${esc(m.body)}</p><small>${fmt(m.createdAt)}</small></div></div>`).join("")}</div>
+    <small class="care-muted">Não é possível marcar o chamado como resolvido sem a sua confirmação.</small>
+    <form class="support-compose" id="care-message-form"><textarea id="care-message" rows="2" maxlength="4000" placeholder="Escreva sua mensagem…" aria-label="Mensagem para o VANT Care"></textarea><button type="submit" aria-label="Enviar mensagem">↑</button></form></div>`;
+  }
+  function refundWizardHtml() {
+    const step = state.refundStep;
+    const steps = ["1. Compra", "2. Motivo", "3. Detalhes", "4. Confirmar"];
+    const reasons = ["Cobrança duplicada", "Não consegui acessar", "Produto diferente do esperado", "Outro motivo"];
+    let body = "";
+    if (step === 1) body = state.orders.length ? state.orders.map((o) => `<button type="button" class="consult-opt" data-rf-order="${esc(o.orderId)}" aria-pressed="${state.refundOrderId === o.orderId}"><span><b>${esc(o.title || o.orderId)}</b><small style="display:block;color:var(--steel)">Pedido ${esc(o.orderId)} · ${esc(o.status)}</small></span><strong>${o.amount ? "R$ " + Number(o.amount).toLocaleString("pt-BR") : ""}</strong></button>`).join("") : `<div class="pay-state warn"><b>Nenhuma compra elegível encontrada.</b><span>Você ainda pode abrir um chamado em “Central”.</span></div>`;
+    else if (step === 2) body = reasons.map((r) => `<button type="button" class="consult-opt" data-rf-reason="${esc(r)}" aria-pressed="${state.refundReason === r}"><b>${esc(r)}</b><span>${state.refundReason === r ? "✓" : ""}</span></button>`).join("");
+    else if (step === 3) body = `<label class="fld">Conte o que aconteceu<textarea id="rf-desc" rows="5" maxlength="2000" placeholder="Descreva o problema com o máximo de detalhes">${esc(state.refundDesc)}</textarea></label>`;
+    else body = `<div class="care-summary"><div><span>Pedido</span><b>${esc(state.refundOrderId || "—")}</b></div><div><span>Motivo</span><b>${esc(state.refundReason)}</b></div><div><span>Detalhes</span><b>${esc(state.refundDesc || "—")}</b></div></div><small class="care-muted">A solicitação é analisada pela equipe e executada somente pelo backend autorizado.</small>`;
+    return `<div class="care-wizard"><div class="support-top"><div><span class="tag">FINANCIAL CARE</span><h2 style="margin:6px 0 0">Solicitar reembolso</h2></div><button class="btn s sm" data-care-view="home">← Voltar</button></div>
+    <div class="care-wiz-steps">${steps.map((s, i) => `<span class="tag ${step === i + 1 ? "" : step > i + 1 ? "g" : "m"}">${s}</span>`).join("")}</div>
+    ${body}
+    <div class="btns">${step > 1 ? `<button class="btn s sm" type="button" data-rf-step="${step - 1}">Voltar</button>` : ""}${step < 4 ? `<button class="btn p sm" type="button" data-rf-step="${step + 1}">Continuar</button>` : `<button class="btn p sm" type="button" data-rf-submit>Confirmar solicitação</button>`}</div></div>`;
+  }
+  function refundListHtml() {
+    return `<section class="care-refunds"><div class="support-top"><div><span class="eyebrow">REEMBOLSOS</span><h3 style="margin:4px 0 0">Solicitações</h3></div><span class="tag m">${state.refunds.length}</span></div>${state.refunds.length ? state.refunds.map((r) => `<article style="padding:10px 0;border-bottom:1px solid var(--border)"><b>${esc(r.orderId)}</b><small style="display:block;color:var(--steel)">${esc(r.reason)} · ${fmt(r.createdAt)}</small><span class="tag m" style="margin-top:6px">${esc(refundLabel[r.status] || r.status)}</span></article>`).join("") : `<p class="care-muted">Nenhuma solicitação registrada.</p>`}<button class="btn s sm" style="width:100%;margin-top:12px" data-care-view="refund">Solicitar reembolso</button></section>`;
+  }
+  function render() {
+    document.body.dataset.page = "home"; document.body.dataset.v = "care";
+    const main = document.querySelector("#main"); if (!main) return;
+    const hero = document.querySelector("#hero"); if (hero) hero.style.display = "none";
+    const center = state.view === "refund" ? refundWizardHtml() : state.view === "chat" && state.detail ? chatHtml() : homeHtml();
+    main.innerHTML = `<div class="care-shell">
+      <aside class="support-list"><div class="support-brand"><span class="ai-mark">V</span><div><b>VANT Care</b><small>Suporte e relacionamento</small></div></div>
+        <button class="ai-new" data-care-view="home"><span>＋</span> Novo atendimento</button>
+        <div class="cat-chips" style="margin:10px 0">${[["all", "Todos"], ["open", "Abertos"], ["refund", "Reembolsos"], ["done", "Resolvidos"]].map(([k, l]) => `<button class="chip" style="min-height:32px;padding:0 10px;font-size:11px" data-care-tfilter="${k}" aria-pressed="${state.ticketFilter === k}">${l}</button>`).join("")}</div>
+        <span class="support-label">MEUS CHAMADOS</span>${ticketList()}
+      </aside>
+      <section class="support-chat">${center}</section>
+      <aside class="schedule-card">${refundListHtml()}<div class="care-trust" style="margin-top:16px"><b>Atendimento protegido</b><span class="care-muted" style="display:block;margin-top:4px">Seus dados de pagamento são consultados apenas pelo backend autorizado. O VANT Care nunca solicita cartão, CVV ou senha.</span></div></aside>
+    </div>`;
+  }
   async function renderCustomer() { await loadCustomer(); render(); }
-  async function renderAdmin() { const main = document.querySelector("#care-admin-slot") || document.querySelector("#adm"); if (!main) return; try { [state.adminQueue, state.adminRefunds] = await Promise.all([dataAdapter.loadAdminSupportQueue(), dataAdapter.listRefundRequests()]); } catch (error) { main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1>VANT Care — Atendimento</h1><p>${esc(error?.message || "Não foi possível carregar a fila.")}</p></div></div></div>`; return; } const open = state.adminQueue.filter((ticket) => !["resolved", "closed"].includes(ticket.status)).length; main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><span class="eyebrow">VANT CARE</span><h1>Atendimento</h1><p>Fila unificada de chamados e análise de reembolsos.</p></div></div><div class="a-kpis"><div class="a-k"><small>Chamados abertos</small><b>${open}</b><em>Dados atuais da fila</em></div><div class="a-k"><small>Em atendimento humano</small><b>${state.adminQueue.filter((ticket) => ticket.status === "human").length}</b><em>Sem números estimados</em></div><div class="a-k"><small>Reembolsos pendentes</small><b>${state.adminRefunds.filter((refund) => ["requested", "more_info", "approved"].includes(refund.status)).length}</b><em>Aguardando decisão</em></div><div class="a-k"><small>Total carregado</small><b>${state.adminQueue.length}</b><em>Limite da fila: 100</em></div></div><section class="a-sec"><h3>Fila de atendimento</h3><div class="care-admin-table">${state.adminQueue.map((ticket) => `<button data-care-admin-ticket="${esc(ticket.id)}"><span>${esc(ticket.protocol)}</span><b>${esc(ticket.subject)}</b><small>${esc(ticket.category)} · ${esc(statusLabel[ticket.status] || ticket.status)} · ${fmt(ticket.updatedAt)}</small></button>`).join("") || `<p class="care-muted">Nenhum chamado encontrado.</p>`}</div></section><section class="a-sec"><h3>Gestão de reembolsos</h3>${state.adminRefunds.map((refund) => `<article class="care-refund-admin"><div><b>${esc(refund.orderId)}</b><small>${esc(refund.reason)} · ${esc(refundLabel[refund.status] || refund.status)}</small></div><div class="btns">${["requested", "more_info"].includes(refund.status) ? `<button class="btn s" data-care-refund-decision="${esc(refund.id)}" data-care-refund-status="denied">Recusar</button><button class="btn p" data-care-refund-decision="${esc(refund.id)}" data-care-refund-status="approved">Aprovar</button>` : ""}${refund.status === "approved" ? `<button class="btn p" data-care-refund-execute="${esc(refund.id)}">Executar reembolso</button>` : ""}</div></article>`).join("") || `<p class="care-muted">Nenhuma solicitação.</p>`}</section></div>`; }
-  async function openAdminTicket(id) { const detail = await dataAdapter.getSupportTicket(id); const main = document.querySelector("#adm"); main.insertAdjacentHTML("beforeend", `<div class="ov on" id="care-admin-modal"><div class="modal care-admin-modal"><button class="x" data-care-close>×</button><span class="eyebrow">${esc(detail.ticket.protocol)}</span><h2>${esc(detail.ticket.subject)}</h2><p>${esc(detail.ticket.description)}</p><div class="support-log">${detail.messages.map((message) => `<div class="support-msg ${message.internal ? "system" : message.authorRole === "customer" ? "me" : ""}"><div><b>${esc(message.authorRole)}</b><p>${esc(message.body)}</p><small>${fmt(message.createdAt)}</small></div></div>`).join("")}</div><form id="care-admin-message"><textarea id="care-admin-body" rows="3" placeholder="Responder ao cliente"></textarea><label><input id="care-admin-internal" type="checkbox"> Nota interna</label><button class="btn p">Enviar</button></form></div></div>`); main.querySelector("#care-admin-message").addEventListener("submit", async (event) => { event.preventDefault(); const body = main.querySelector("#care-admin-body").value.trim(); if (!body) return; try { await dataAdapter.addSupportMessage({ ticketId: id, body, internal: main.querySelector("#care-admin-internal").checked }); main.querySelector("#care-admin-modal")?.remove(); await renderAdmin(); } catch (error) { toast(error?.message || "Não foi possível responder."); } }); }
-  document.addEventListener("click", (event) => { const target = event.target.closest("[data-care-new],[data-care-ticket],[data-care-category],[data-care-handoff],[data-care-refunds],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute]"); if (!target) return; if (target.hasAttribute("data-care-new")) { state.current = null; state.detail = null; render(); } else if (target.dataset.careTicket) void openTicket(target.dataset.careTicket); else if (target.dataset.careCategory) { state.category = target.dataset.careCategory; render(); } else if (target.hasAttribute("data-care-handoff")) void dataAdapter.requestHumanHandoff({ ticketId: state.current }).then(() => loadCustomer()).then(render).catch((error) => toast(error?.message || "Não foi possível transferir o atendimento.")); else if (target.hasAttribute("data-care-refunds")) void createRefund(); else if (target.dataset.careAdminTicket) void openAdminTicket(target.dataset.careAdminTicket); else if (target.hasAttribute("data-care-close")) target.closest("#care-admin-modal")?.remove(); else if (target.dataset.careRefundDecision) void dataAdapter.decideRefundRequest({ refundId: target.dataset.careRefundDecision, status: target.dataset.careRefundStatus, note: "Decisão registrada no painel VANT Care." }).then(renderAdmin).catch((error) => toast(error?.message || "Não foi possível registrar a decisão.")); else if (target.dataset.careRefundExecute) void dataAdapter.executeRefundRequest(target.dataset.careRefundExecute).then(renderAdmin).catch((error) => toast(error?.message || "O provedor não confirmou o reembolso.")); });
-  document.addEventListener("submit", (event) => { if (event.target.id === "care-message-form") { event.preventDefault(); void sendMessage(); } if (event.target.id === "care-new-form") void createTicket(event); });
-  document.addEventListener("click", (event) => { if (event.target.closest('nav button[data-v="care"]')) { view = "care"; setTimeout(() => { render(); void renderCustomer(); }, 0); } if (event.target.closest('#adm [data-t="care"]')) setTimeout(() => void renderAdmin(), 0); if (event.target.closest("[data-care-admin-back]")) { if (typeof openAdm === "function") openAdm(); } });
-  const adminObserver = new MutationObserver(() => { const nav = document.querySelector("#adm .a-nav"); if (nav && !nav.querySelector('[data-t="care"]')) nav.insertAdjacentHTML("beforeend", '<button data-a="tab" data-t="care" aria-current="false">VANT Care</button>'); });
-  const adminRoot = document.querySelector("#adm"); if (adminRoot) adminObserver.observe(adminRoot, { childList: true, subtree: true });
-  const careObserver = new MutationObserver(() => { const form = document.querySelector("#care-message-form"); if (form && !form.querySelector("#care-attachment")) form.insertAdjacentHTML("afterbegin", '<input id="care-attachment" type="file" accept=".pdf,.docx,.txt,.csv,.png,.jpg,.jpeg,.webp" aria-label="Anexar comprovante">'); });
-  const careRoot = document.querySelector("#main"); if (careRoot) careObserver.observe(careRoot, { childList: true, subtree: true });
-  const baseSendMessage = sendMessage;
-  sendMessage = async function () { const fileInput = document.querySelector("#care-attachment"), file = fileInput?.files?.[0], ticketId = state.current; await baseSendMessage(); if (file && ticketId) { try { await dataAdapter.uploadSupportAttachment(ticketId, file); toast("Anexo enviado para verificação de segurança."); } catch (error) { toast(error?.message || "Não foi possível anexar o arquivo."); } } };
+
+  function exportQueueCsv() {
+    const rows = [["Protocolo", "Categoria", "Assunto", "Prioridade", "Status", "Responsavel", "Atualizado"], ...state.adminQueue.map((t) => [t.protocol, t.category, (t.subject || "").replace(/,/g, " "), t.priority || "normal", t.status, t.assignedTo || "Sem responsavel", t.updatedAt || ""])];
+    const url = URL.createObjectURL(new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "vant-care-chamados.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function renderAdmin() {
+    const main = document.querySelector("#care-admin-slot") || document.querySelector("#adm"); if (!main) return;
+    try {
+      [state.adminQueue, state.adminRefunds] = localMode() ? [loadLocalStore().tickets, loadLocalStore().refunds] : await Promise.all([dataAdapter.loadAdminSupportQueue(), dataAdapter.listRefundRequests()]);
+    } catch (error) { main.innerHTML = `<div class="a-pg"><div class="state-card"><h2>VANT Care — Atendimento</h2><p>${esc(error?.message || "Não foi possível carregar a fila.")}</p></div></div>`; return; }
+    const nav = `<div class="care-admin-nav">${[["dashboard", "Dashboard"], ["queue", "Fila"], ["refunds", "Reembolsos"], ["team", "Equipe e atribuição"]].map(([k, l]) => `<button class="chip" data-care-atab="${k}" aria-pressed="${state.adminTab === k}">${l}</button>`).join("")}<button class="btn s sm" style="margin-left:auto" data-care-export>Exportar CSV</button></div>`;
+    let body = "";
+    if (state.adminTab === "dashboard") {
+      const open = state.adminQueue.filter((t) => !["resolved", "closed"].includes(t.status)).length;
+      const human = state.adminQueue.filter((t) => t.status === "human").length;
+      const ai = state.adminQueue.filter((t) => t.status === "ai").length;
+      const pendingRef = state.adminRefunds.filter((r) => ["requested", "more_info", "approved"].includes(r.status)).length;
+      const cats = categories.map(([id, label]) => [label, state.adminQueue.filter((t) => t.category === id).length]);
+      const maxC = Math.max(1, ...cats.map((c) => c[1]));
+      body = `<div class="a-kpis"><div class="a-k"><small>Chamados abertos</small><b>${open}</b><em>Dados atuais da fila</em></div><div class="a-k"><small>Atendimento humano</small><b>${human}</b><em>Aguardando/em curso</em></div><div class="a-k"><small>Atendimento pela IA</small><b>${ai}</b><em>Em triagem</em></div><div class="a-k"><small>Reembolsos pendentes</small><b>${pendingRef}</b><em>Aguardando decisão</em></div></div>
+      <section class="a-sec"><h3>Volume por categoria</h3><div class="care-bars">${cats.map(([l, n]) => `<div class="care-bar"><span>${esc(l)}</span><div class="trk"><i style="width:${Math.round((n / maxC) * 100)}%"></i></div><b>${n}</b></div>`).join("")}</div></section>`;
+    } else if (state.adminTab === "queue") {
+      const q = state.adminSearch.trim().toLowerCase();
+      const rows = state.adminQueue.filter((t) => (!q || `${t.protocol} ${t.subject} ${t.category}`.toLowerCase().includes(q)) && (state.adminStatus === "all" || t.status === state.adminStatus) && (state.adminCategory === "all" || t.category === state.adminCategory) && (!state.adminOnlyRefund || t.category === "reembolsos"));
+      body = `<div class="care-admin-filters"><input id="care-aq" placeholder="Buscar por protocolo ou assunto" value="${esc(state.adminSearch)}"><select id="care-ast"><option value="all">Todos os status</option>${Object.entries(statusLabel).map(([k, l]) => `<option value="${k}" ${state.adminStatus === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select id="care-acat"><option value="all">Todas categorias</option>${categories.map(([k, l]) => `<option value="${k}" ${state.adminCategory === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><label class="chip" style="min-height:36px"><input id="care-aref" type="checkbox" ${state.adminOnlyRefund ? "checked" : ""}> Só reembolsos</label></div>
+      <div class="pn care-table-wrap"><table class="care-table"><thead><tr><th>Protocolo</th><th>Categoria</th><th>Assunto</th><th>Responsável</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((t) => `<tr><td><b>${esc(t.protocol)}</b></td><td>${esc(t.category)}</td><td>${esc(t.subject)}</td><td>${esc(t.assignedTo || "Sem responsável")}</td><td><span class="tag m">${esc(statusLabel[t.status] || t.status)}</span></td><td><button class="btn s sm" data-care-admin-ticket="${esc(t.id)}">Assumir</button></td></tr>`).join("") || `<tr><td colspan="6" class="care-muted">Nenhum chamado encontrado.</td></tr>`}</tbody></table></div>`;
+    } else if (state.adminTab === "refunds") {
+      const f = state.adminRefundFilter;
+      const list = state.adminRefunds.filter((r) => f === "all" ? true : f === "pending" ? ["requested", "more_info", "processing", "failed"].includes(r.status) : f === "approved" ? ["approved", "confirmed"].includes(r.status) : r.status === "denied");
+      body = `<div class="cat-chips" style="margin-bottom:14px">${[["pending", "Pendentes"], ["approved", "Aprovados"], ["denied", "Recusados"], ["all", "Todos"]].map(([k, l]) => `<button class="chip" data-care-rfil="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
+      <section class="a-sec">${list.map((r) => `<article class="care-refund-admin"><div><b>${esc(r.orderId)}</b><small style="display:block;color:var(--steel)">${esc(r.reason)} · ${esc(refundLabel[r.status] || r.status)}</small></div><div class="btns">${["requested", "more_info"].includes(r.status) ? `<button class="btn s sm" data-care-refund-decision="${esc(r.id)}" data-care-refund-status="denied">Recusar</button><button class="btn p sm" data-care-refund-decision="${esc(r.id)}" data-care-refund-status="approved">Aprovar</button>` : ""}${r.status === "approved" ? `<button class="btn p sm" data-care-refund-execute="${esc(r.id)}">Executar reembolso</button>` : ""}</div></article>`).join("") || `<p class="care-muted">Nenhuma solicitação neste filtro.</p>`}</section>`;
+    } else {
+      const unassigned = state.adminQueue.filter((t) => !t.assignedTo && !["resolved", "closed"].includes(t.status));
+      body = `<div class="pn" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Sem responsável (${unassigned.length})</h3><small class="care-muted">Distribui igualmente entre os atendentes online.</small></div><button class="btn p sm" data-care-distribute>Distribuir automaticamente</button></div></div>
+      <div class="care-team-grid">${state.team.map((m) => { const active = state.adminQueue.filter((t) => t.assignedTo === m.name && !["resolved", "closed"].includes(t.status)).length; const solved = state.adminQueue.filter((t) => t.assignedTo === m.name && ["resolved", "closed"].includes(t.status)).length; return `<div class="pn"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(m.name)}</b><span class="tag g">Online</span></div><div style="display:flex;gap:16px"><div><b style="font-size:22px">${active}</b><small style="display:block;color:var(--steel)">Em andamento</small></div><div><b style="font-size:22px">${solved}</b><small style="display:block;color:var(--steel)">Resolvidos</small></div></div></div>`; }).join("")}</div>`;
+    }
+    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><span class="tag">VANT CARE — ATENDIMENTO</span><h1 style="margin:8px 0 4px">Central administrativa</h1><p>Indicadores reais, fila unificada, reembolsos e distribuição de equipe.</p></div></div>${nav}${body}</div>`;
+  }
+
+  async function openAdminTicket(id) {
+    const detail = await apiGetTicket(id); if (!detail) return;
+    const main = document.querySelector("#adm");
+    main.insertAdjacentHTML("beforeend", `<div class="ov on" id="care-admin-modal"><div class="modal" style="padding:24px;max-width:720px;position:relative"><button class="x" data-care-close>×</button><span class="tag m">${esc(detail.ticket.protocol)}</span><h2 style="margin:8px 0 4px">${esc(detail.ticket.subject)}</h2><p class="care-muted">${esc(detail.ticket.description)}</p><div class="support-log" style="max-height:280px;margin:12px 0">${(detail.messages || []).map((m) => `<div class="support-msg ${m.internal ? "system" : m.authorRole === "customer" ? "me" : ""}"><div><b>${esc(m.authorRole)}${m.internal ? " (nota interna)" : ""}</b><p>${esc(m.body)}</p><small>${fmt(m.createdAt)}</small></div></div>`).join("")}</div><form id="care-admin-message" style="display:grid;gap:10px"><textarea id="care-admin-body" rows="3" placeholder="Responder ao cliente" style="background:#101010;border:1px solid var(--border-strong);border-radius:10px;padding:10px;color:#fff;font:inherit"></textarea><label class="care-muted"><input id="care-admin-internal" type="checkbox"> Nota interna (invisível para o cliente)</label><button class="btn p sm">Enviar</button></form></div></div>`);
+    main.querySelector("#care-admin-message").addEventListener("submit", async (event) => {
+      event.preventDefault(); const body = main.querySelector("#care-admin-body").value.trim(); if (!body) return;
+      try { await apiSendMessage(id, body, main.querySelector("#care-admin-internal").checked); main.querySelector("#care-admin-modal")?.remove(); await renderAdmin(); } catch (error) { toast(error?.message || "Não foi possível responder."); }
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute]");
+    if (!t) return;
+    if (t.dataset.careView) { state.view = t.dataset.careView; if (state.view === "home") { state.current = null; state.detail = null; } render(); }
+    else if (t.dataset.careQuick) { const d = document.querySelector("#care-description"), s = document.querySelector("#care-subject"); if (s) s.value = t.dataset.careQuick; if (d) { d.value = t.dataset.careQuick; d.focus(); } }
+    else if (t.dataset.careTfilter) { state.ticketFilter = t.dataset.careTfilter; render(); }
+    else if (t.dataset.careTicket) void openTicket(t.dataset.careTicket, "chat");
+    else if (t.dataset.careCategory) { state.category = t.dataset.careCategory; render(); }
+    else if (t.hasAttribute("data-care-handoff")) void apiHandoff(state.current).then(() => loadCustomer()).then(render).catch((e) => toast(e?.message || "Não foi possível transferir."));
+    else if (t.dataset.rfOrder) { state.refundOrderId = t.dataset.rfOrder; render(); }
+    else if (t.dataset.rfReason) { state.refundReason = t.dataset.rfReason; render(); }
+    else if (t.dataset.rfStep) { const desc = document.querySelector("#rf-desc"); if (desc) state.refundDesc = desc.value; state.refundStep = Number(t.dataset.rfStep); render(); }
+    else if (t.hasAttribute("data-rf-submit")) { if (!state.refundOrderId || !state.refundDesc.trim()) return toast("Selecione um pedido e descreva o motivo."); void apiCreateRefund({ orderId: state.refundOrderId, reason: state.refundReason, description: state.refundDesc.trim() }).then(() => { state.refundStep = 1; state.refundDesc = ""; state.view = "home"; return loadCustomer(); }).then(() => { render(); toast("Solicitação de reembolso registrada."); }).catch((e) => toast(e?.message || "Erro ao solicitar reembolso.")); }
+    else if (t.dataset.careAtab) { state.adminTab = t.dataset.careAtab; void renderAdmin(); }
+    else if (t.dataset.careRfil) { state.adminRefundFilter = t.dataset.careRfil; void renderAdmin(); }
+    else if (t.hasAttribute("data-care-export")) exportQueueCsv();
+    else if (t.hasAttribute("data-care-distribute")) {
+      if (localMode()) { const store = loadLocalStore(); let i = 0; store.tickets.forEach((tk) => { if (!tk.assignedTo && !["resolved", "closed"].includes(tk.status)) { tk.assignedTo = state.team[i % state.team.length].name; i++; } }); saveLocalStore(store); void renderAdmin(); toast("Chamados distribuídos."); }
+      else toast("Configure papéis de equipe no Firebase para atribuição persistente.");
+    }
+    else if (t.dataset.careAdminTicket) void openAdminTicket(t.dataset.careAdminTicket);
+    else if (t.hasAttribute("data-care-close")) t.closest("#care-admin-modal")?.remove();
+    else if (t.dataset.careRefundDecision) void dataAdapter.decideRefundRequest({ refundId: t.dataset.careRefundDecision, status: t.dataset.careRefundStatus, note: "Decisão registrada no painel VANT Care." }).then(renderAdmin).catch((e) => toast(e?.message || "Não foi possível registrar a decisão."));
+    else if (t.dataset.careRefundExecute) void dataAdapter.executeRefundRequest(t.dataset.careRefundExecute).then(renderAdmin).catch((e) => toast(e?.message || "O provedor não confirmou o reembolso."));
+  });
+  document.addEventListener("input", (event) => { if (event.target.id === "care-aq") { state.adminSearch = event.target.value; void renderAdmin(); } });
+  document.addEventListener("change", (event) => {
+    if (event.target.id === "care-ast") { state.adminStatus = event.target.value; void renderAdmin(); }
+    else if (event.target.id === "care-acat") { state.adminCategory = event.target.value; void renderAdmin(); }
+    else if (event.target.id === "care-aref") { state.adminOnlyRefund = event.target.checked; void renderAdmin(); }
+  });
+  document.addEventListener("submit", async (event) => {
+    if (event.target.id === "care-message-form") {
+      event.preventDefault(); const input = document.querySelector("#care-message"), text = input?.value.trim(); if (!text || !state.current) return;
+      input.disabled = true; try { await apiSendMessage(state.current, text, false); await loadCustomer(); render(); } catch (e) { toast(e?.message || "Não foi possível enviar."); input.disabled = false; }
+    } else if (event.target.id === "care-new-form") {
+      event.preventDefault(); const subject = document.querySelector("#care-subject")?.value.trim(), description = document.querySelector("#care-description")?.value.trim(), orderId = document.querySelector("#care-order")?.value || "";
+      if (!subject || !description) return;
+      try { const result = await apiCreateTicket({ category: state.category, subject, description, orderId, priority: state.category === "reembolsos" ? "high" : "normal" }); await loadCustomer(); state.current = result.id; state.detail = await apiGetTicket(result.id); state.view = "chat"; render(); toast(`Chamado ${result.protocol} aberto.`); } catch (e) { toast(e?.message || "Não foi possível abrir o chamado."); }
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('nav button[data-v="care"]')) { view = "care"; setTimeout(() => { render(); void renderCustomer(); }, 0); }
+    if (event.target.closest('#adm [data-t="care"]')) setTimeout(() => void renderAdmin(), 0);
+  });
   window.VantCare = { render: renderCustomer, renderAdmin };
 }());

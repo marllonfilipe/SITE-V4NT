@@ -28,7 +28,30 @@ const getS=id=>S[id]||(S[id]={s:0,r:0,w:0});
 const ST=[{n:"Ana Beatriz Rocha",e:"ana.rocha@exemplo.com",b:4,sp:4088,h:31.5,u:"hoje"},{n:"Carlos Eduardo Lima",e:"carlos.lima@exemplo.com",b:3,sp:3391,h:22,u:"ontem"},{n:"Marina Souza",e:"marina.souza@exemplo.com",b:3,sp:2791,h:27.4,u:"hoje"},{n:"Rodrigo Teixeira",e:"rodrigo.t@exemplo.com",b:2,sp:2694,h:9.8,u:"há 3 dias"},{n:"Patrícia Gomes",e:"patricia.g@exemplo.com",b:2,sp:1894,h:19.2,u:"hoje"},{n:"Felipe Andrade",e:"felipe.a@exemplo.com",b:1,sp:1497,h:14.6,u:"há 2 dias"},{n:"Juliana Pires",e:"juliana.p@exemplo.com",b:1,sp:997,h:6.3,u:"há 5 dias"},{n:"Henrique Costa",e:"henrique.c@exemplo.com",b:1,sp:697,h:11.1,u:"ontem"}];
 const LOG=[{w:"Ana Beatriz Rocha",t:"Motor de Receita",v:1497,d:"há 2 h"},{w:"Rodrigo Teixeira",t:"Prospecção ativa B2B do zero",v:1197,d:"há 5 h"},{w:"Marina Souza",t:"Dados para vendas",v:997,d:"ontem"},{w:"Carlos Eduardo Lima",t:"Funil comercial previsível",v:897,d:"ontem"}];
 const topRow=a=>`<div class="row"><h2>Mais vendidas esta semana</h2><div class="track">${a.map((m,i)=>`<div class="tp"><span class="num">${i+1}</span>${card(m,"post")}</div>`).join("")}</div></div>`;
-function render(){document.body.dataset.page="home";document.body.dataset.v=view;const q=$("#q");if(q)q.value="";const sr=document.querySelector(".srch");if(sr)sr.classList.remove("on");
+let libFilter="all";
+function renderBiblioteca(a,score,next){
+ if(!a.length)return `<section class="lib-shell"><div class="state-card"><span class="tag m">MINHA BIBLIOTECA</span><h2>Sua biblioteca ainda está vazia</h2><p>Escolha uma mentoria no catálogo ou assine um plano para liberar sua trilha comercial.</p><div class="btns" style="justify-content:center"><button class="btn p" data-v="home">Explorar o catálogo</button><button class="btn s" data-v="plans">Ver planos de assinatura</button></div></div></section>`;
+ const last=prog._last&&fm(prog._last.id)&&own.has(prog._last.id)?prog._last:null;
+ const cont=last?fm(last.id):(a.find(m=>(prog[m.id]||0)<100)||a[0]);
+ const contLi=last?last.li:Math.min((done[cont.id]||new Set()).size,cont.L.length-1);
+ const contSec=getLessonTime(cont.id,contLi);
+ const filtered=a.filter(m=>{
+  const p=prog[m.id]||0;
+  if(libFilter==="doing")return p>0&&p<100;
+  if(libFilter==="done")return done[m.id]&&done[m.id].size===m.L.length;
+  return true;
+ });
+ return `<section class="lib-shell">
+  <div class="lib-hero">
+   <div class="lib-cont"><span class="tag">CONTINUAR ASSISTINDO</span><h2>${esc(cont.t)}</h2><p>Aula ${contLi+1} · ${esc(cont.L[contLi]?.[0]||"")}${contSec?` · Você parou em ${fmtTime(contSec)}`:""}</p><div class="btns"><button class="btn p sm" data-play="${cont.id}">▶ Continuar</button><button class="btn s sm" data-id="${cont.id}">Ver aulas</button></div></div>
+   <div class="lib-score"><div><span class="tag m">REVENUE SCORE</span><b style="display:block;margin-top:8px">${score}<small>/100</small></b></div><p style="margin:0;color:var(--steel);font-size:13px">Estimativa baseada no seu progresso.</p><button class="btn s sm" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>
+  </div>
+  <div class="cat-bar"><h2 style="margin:0">Minhas mentorias</h2><div class="cat-chips">${[["all","Todas"],["doing","Em andamento"],["done","Concluídas"]].map(([k,l])=>`<button class="chip" type="button" data-lib-filter="${k}" aria-pressed="${libFilter===k}">${l}</button>`).join("")}</div></div>
+  ${filtered.length?`<div class="cat-grid">${filtered.map(m=>{const isDone=done[m.id]&&done[m.id].size===m.L.length,cDone=(done[m.id]||new Set()).size;return `<div class="lib-card-wrap">${card(m)}<div class="lib-card-actions"><small style="color:var(--steel);align-self:center">${cDone} de ${m.L.length} aulas</small>${isDone?`<button class="btn s sm" data-act="cert" data-m="${m.id}">Baixar certificado</button>`:`<button class="btn p sm" data-play="${m.id}">${cDone?"Continuar":"Começar"}</button>`}</div></div>`}).join("")}</div>`:`<div class="state-card"><h2>Nenhuma mentoria neste filtro</h2><p>Alterne para “Todas” para ver sua biblioteca completa.</p><button class="btn s sm" data-lib-filter="all">Ver todas</button></div>`}
+  <div class="lib-help"><div><b style="display:block">Precisa de ajuda com alguma mentoria?</b><small style="color:var(--steel)">Pergunte ao Mentor IA ou fale com um mentor humano.</small></div><div class="btns"><button class="btn s sm" data-v="mentor">Abrir Mentor IA</button><button class="btn s sm" data-v="support">Falar com mentor humano</button></div></div>
+ </section>`;
+}
+function render(){document.body.dataset.page="home";document.body.dataset.v=view;const q=$("#q");if(q)q.value="";const sr=document.querySelector(".srch");if(sr)sr.classList.remove("on");const sdr=$("#srch-drop");if(sdr)sdr.hidden=true;
  const pb=PUB(),f=pb[0],a=M.filter(m=>own.has(m.id));
  $("#hero").style.display=view==="home"&&f?"flex":"none";
  if(f){const o=own.has(f.id);$("#hero").innerHTML=`<div class="hero-pt">${pt(f.id)}</div><span class="kick"><i class="tri"></i>Mentoria em destaque</span><h1>${f.t}</h1><div class="meta2"><b class="score">98% recomendam</b><span>2026</span><span class="box">${LV[f.id]||"Iniciante"}</span><span>${f.L.length} aulas</span><span>${dur(f)}</span></div><p>${f.d}</p><div class="btns"><button class="btn p" data-play="${f.id}">▶ ${o?"Continuar":"Assistir prévia"}</button><button class="btn s" data-id="${f.id}">ⓘ Mais informações</button></div>`}
@@ -40,7 +63,7 @@ function render(){document.body.dataset.page="home";document.body.dataset.v=view
  const score=typeof revenueScore==="function"?revenueScore():82,next=typeof recommendCourse==="function"?recommendCourse():M[4];
  const rs=`<div class="rs"><div><b>Seu Indicador de Receita</b><small>Estimativa baseada no seu progresso</small></div><div class="rsb"><i style="width:${score}%"></i></div><strong>${score}<small>/100</small></strong><button class="btn s" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>`;
  const top=[...pb].sort((x,y)=>getS(y.id).s-getS(x.id).s).slice(0,8);
- $("#main").innerHTML=view==="lib"?`<div class="row"><h2>Minha biblioteca</h2></div>`+(a.length?`<div class="grid">${a.map(card).join("")}</div>`:`<div class="empty">Você ainda não tem mentorias. Escolha uma no catálogo e comece hoje.</div>`):rs+row("Continue assistindo",a)+(top.length?topRow(top):"")+[...new Set(pb.map(m=>m.cat))].map(c=>row(c,pb.filter(m=>m.cat===c))).join("");
+ $("#main").innerHTML=view==="lib"?renderBiblioteca(a,score,next):rs+row("Continue assistindo",a)+(top.length?topRow(top):"")+[...new Set(pb.map(m=>m.cat))].map(c=>row(c,pb.filter(m=>m.cat===c))).join("");
  renderPM()}
 function detail(id){cur=M.find(m=>m.id==id);const m=cur,o=own.has(id),p=P[id];
  $("#ov").innerHTML=`<div class="modal"><div class="m-top"><button class="x" data-close aria-label="Fechar">✕</button><div class="cover" style="--c1:${m.c}66">${pt(id)}<b>${m.t}</b></div></div><div class="m-body"><div><h3>Seu mentor</h3><p><b>${p.n}</b> · ${p.r}</p><h3>Sobre a mentoria</h3><p>${m.d}</p><h3>Conteúdo · ${m.L.length} aulas</h3><ul class="les">${m.L.map((l,i)=>`<li><div>${i+1}. ${l[0]}</div><span>${i===0&&!o?"Prévia grátis":l[1]}</span></li>`).join("")}</ul></div><aside class="buy">${o?`<strong>Você já tem acesso</strong><ul><li>Acesso vitalício</li><li>Certificado ao concluir</li></ul><button class="btn p" data-play="${id}">▶ Assistir agora</button>`:`<div class="price">${brl(m.price)} <small>pagamento único</small></div><ul><li>Acesso vitalício</li><li>Materiais e templates</li><li>Certificado ao concluir</li></ul><button class="btn p" data-checkout>Comprar mentoria</button><button class="btn s" data-play="${id}">Assistir prévia grátis</button>`}</aside></div></div>`;
@@ -94,10 +117,10 @@ $("#lf").addEventListener("submit",async ev=>{ev.preventDefault();const e=$("#le
   await Promise.all([loadSharedState(),loadMiniExperts()]);if(role==="admin"){if(identity.role!=="admin")throw new Error("Esta conta não possui permissão administrativa.");Object.assign(user,{name:identity.name,email:identity.email});await loadAdminMiniExperts();openAdm()}else await doLogin(identity)
  }catch(err){er.textContent=err&&err.message?err.message:"Não foi possível autenticar esta conta."}
  finally{btn.disabled=false;btn.textContent=signup?"Criar conta":"Entrar"}});
-document.addEventListener("click",async e=>{if(!e.target.closest(".pw")){$("#pm").hidden=true;$("#pbtn").setAttribute("aria-expanded","false")}
+document.addEventListener("click",async e=>{const lf=e.target.closest("[data-lib-filter]");if(lf){libFilter=lf.dataset.libFilter;render();return}if(!e.target.closest(".pw")){$("#pm").hidden=true;$("#pbtn").setAttribute("aria-expanded","false")}
  const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act;
  if(a==="pm"){const h=$("#pm").hidden;renderPM();$("#pm").hidden=!h;t.setAttribute("aria-expanded",String(h))}
- else if(a==="nav"){$("#pm").hidden=true;const n=t.dataset.n;if(n==="lib")goLib();else if(n==="plans"||n==="support"||n==="experts"){view=n;document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===n));render();scrollTo(0,0)}else if(n==="logout")logout();else if(n==="help")toast("A central de ajuda estará disponível em breve.");else{tab=n;openAcc()}}
+ else if(a==="nav"){$("#pm").hidden=true;const n=t.dataset.n;if(n==="lib")goLib();else if(n==="plans"||n==="support"||n==="experts"||n==="care"){view=n;document.querySelectorAll("nav button[data-v]").forEach(b=>b.setAttribute("aria-current",b.dataset.v===n));render();scrollTo(0,0)}else if(n==="logout")logout();else if(n==="help"){view="care";document.querySelectorAll("nav button[data-v]").forEach(b=>b.setAttribute("aria-current",b.dataset.v==="care"));render();scrollTo(0,0)}else{tab=n;openAcc()}}
  else if(a==="tab"){tab=t.dataset.n;drawAcc()}
  else if(a==="save"){user.name=$("#an").value.trim()||user.name;user.co=$("#ac").value;user.role=$("#ar").value;user.phone=$("#ap").value.replace(/\D/g,"").slice(0,15);user.whatsappOptIn=!!$("#aw").checked;if(user.whatsappOptIn&&!/^\d{10,15}$/.test(user.phone))return toast("Informe um WhatsApp válido com DDI.");saveState();renderPM();drawAcc();toast("Perfil atualizado")}
  else if(a==="sw"){const i=+t.dataset.n;prefs[i][2]=prefs[i][2]?0:1;saveState();drawAcc()}

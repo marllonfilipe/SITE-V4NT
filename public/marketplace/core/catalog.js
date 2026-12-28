@@ -43,7 +43,7 @@ function renderFimPrevia(m){
   <p>Gostou? Continue de onde parou e desbloqueie a mentoria completa com o Mentor IA tirando dúvidas em cada aula.</p>
   <ul><li>${m.L.length} aulas · ${dur(m)}</li><li>Mentor IA por aula</li><li>Materiais e templates</li><li>Certificado ao concluir</li><li>Acesso vitalício</li></ul>
   <div class="btns"><button class="btn p" data-player-buy="${m.id}">Comprar mentoria · ${brl(m.price)}</button><button class="btn s" data-play="${m.id}">Rever a prévia</button><button class="btn s" data-plans-from-player>Ver planos de assinatura</button></div>
-  ${next.length?`<div class="preview-next"><span class="tag m">A SEGUIR NA MENTORIA</span>${next.map((x,i)=>`<div><b>${i+2}</b><span>${x[0]} · ${x[1]}</span></div>`).join("")}</div>`:""}
+  ${next.length?`<div class="preview-next"><span class="tag m">A SEGUIR NA MENTORIA</span>${next.map(x=>`<div><b>${vantIcon("lock",13)}</b><span>${x[0]} · ${x[1]}</span></div>`).join("")}</div>`:""}
  </div>`;
 }
 function playerSideHtml(m,li,o){
@@ -61,7 +61,7 @@ function playerSideHtml(m,li,o){
   <button class="btn p" data-player-full-co="${m.id}">Abrir checkout completo</button>
   <button class="btn s sm" data-plans-from-player>Ver planos de assinatura</button></div></div>`;
  }
- return `<h3>Aulas</h3>${m.L.map((x,i)=>{const lock=!o&&i>0,d=done[m.id]&&done[m.id].has(i);return `<button class="ls ${d?"done":""}" data-ls="${i}" aria-current="${i===li}"><span class="n">${lock?"🔒":d?"✓":i+1}</span><span>${x[0]}<small>${lock?"Disponível após a compra":d?"Concluída":x[1]}</small></span></button>`}).join("")}${!o?`<div class="pn" style="margin-top:14px;padding:14px"><small style="color:#d0d0d0">Gostando da prévia? Desbloqueie todas as ${m.L.length} aulas, o Mentor IA por aula e os materiais.</small><button class="btn p sm" data-p-side="co">Comprar mentoria</button></div>`:""}`;
+ return `<h3>Aulas</h3>${m.L.map((x,i)=>{const lock=!o&&i>0,d=done[m.id]&&done[m.id].has(i);return `<button class="ls ${d?"done":""}" data-ls="${i}" aria-current="${i===li}"><span class="n">${lock?vantIcon("lock",13):d?vantIcon("check",14):vantIcon("play",12)}</span><span>${x[0]}<small>${lock?"Disponível após a compra":d?"Concluída":x[1]}</small></span></button>`}).join("")}${!o?`<div class="pn" style="margin-top:14px;padding:14px"><small style="color:#d0d0d0">Gostando da prévia? Desbloqueie todas as ${m.L.length} aulas, o Mentor IA por aula e os materiais.</small><button class="btn p sm" data-p-side="co">Comprar mentoria</button></div>`:""}`;
 }
 function player(id,li){
  id=Number(id);cur=M.find(m=>m.id===id);if(!cur)return;const m=cur,o=own.has(id);
@@ -69,7 +69,7 @@ function player(id,li){
  const l=m.L[li],saved=getLessonTime(id,li);clearTimeout(timer);
  const pl=$("#pl");
  pl.className="player on"+(playerSide==="ai"?" side-ai":playerSide==="co"?" side-co":"");
- pl.innerHTML=`<div class="p-bar"><button class="p-back" data-exit aria-label="Voltar" title="Voltar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><div class="p-title"><b>${m.t}</b><small>Aula ${li+1} de ${m.L.length}</small></div><div class="p-actions"><button class="btn s sm" data-p-side="ai" aria-pressed="${playerSide==="ai"}">Mentor IA</button>${!o?`<button class="btn p sm" data-p-side="co" aria-pressed="${playerSide==="co"}">Comprar</button>`:""}</div></div><div class="stage" id="p-stage"><div class="screen"><svg viewBox="0 0 198 100"><use href="#sym"/></svg><button class="play" data-toggle aria-label="Reproduzir">▶</button></div><div class="seek"><i id="seek"></i></div><h2>${li+1}. ${l[0]}</h2><p>${!o&&li===0?"PRÉVIA GRÁTIS · ":""}${l[1]} · ${m.t}${saved?` · Retomar em ${fmtTime(saved)}`:""}</p></div><div class="side">${playerSideHtml(m,li,o)}</div>`;
+ pl.innerHTML=`<div class="p-bar"><button class="p-back" data-exit aria-label="Voltar" title="Voltar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><div class="p-title"><b>${m.t}</b><small>Aula ${li+1} de ${m.L.length}</small></div><div class="p-actions"><button class="btn p sm" data-p-side="ai" aria-pressed="${playerSide==="ai"}">Mentor IA</button>${!o?`<button class="btn s sm" data-p-side="co" aria-pressed="${playerSide==="co"}">Comprar</button>`:""}</div></div><div class="stage" id="p-stage"><div class="screen"><svg viewBox="0 0 198 100"><use href="#sym"/></svg><button class="play" data-toggle aria-label="Reproduzir">▶</button></div><div class="seek"><i id="seek"></i></div><h2>${li+1}. ${l[0]}</h2><p>${!o&&li===0?"PRÉVIA GRÁTIS · ":""}${l[1]} · ${m.t}${saved?` · Retomar em ${fmtTime(saved)}`:""}</p></div><div class="side">${playerSideHtml(m,li,o)}</div>`;
  pl.dataset.id=id;pl.dataset.li=li;$("#ov").classList.remove("on");
 }
 document.addEventListener("click",e=>{const t=e.target.closest("button,.card");if(!t)return;const d=t.dataset;

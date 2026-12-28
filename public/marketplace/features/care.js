@@ -77,7 +77,7 @@
   }
   function ticketList() {
     const list = state.tickets.filter((t) => state.ticketFilter === "all" ? true : state.ticketFilter === "open" ? !["resolved", "closed"].includes(t.status) : state.ticketFilter === "refund" ? t.category === "reembolsos" : ["resolved", "closed"].includes(t.status));
-    return list.length ? list.map((t) => `<button data-care-ticket="${esc(t.id)}" aria-current="${t.id === state.current}"><span class="avatar">${esc((t.category || "V")[0].toUpperCase())}</span><span><b>${esc(t.subject)}</b><small>${esc(t.protocol)} · ${esc(statusLabel[t.status] || t.status)}</small></span></button>`).join("") : `<div class="locked-conversation"><span class="avatar">V</span><span><b>Nenhum chamado</b><small>Abra um atendimento ao lado.</small></span></div>`;
+    return list.length ? list.map((t) => `<button data-care-ticket="${esc(t.id)}" aria-current="${t.id === state.current}"><span class="avatar">${typeof vantIcon === "function" ? vantIcon("care", 16) : "V"}</span><span><b>${esc(t.subject)}</b><small>${esc(t.protocol)} · ${esc(statusLabel[t.status] || t.status)}</small></span></button>`).join("") : `<div class="locked-conversation"><span class="avatar">${typeof vantIcon === "function" ? vantIcon("care", 16) : "V"}</span><span><b>Nenhum chamado</b><small>Abra um atendimento ao lado.</small></span></div>`;
   }
   function homeHtml() {
     return `<div class="care-home"><span class="tag">VANT CARE</span><h1 style="margin:0;font-size:clamp(26px,3.6vw,38px);letter-spacing:-.035em">Como podemos ajudar?</h1><p class="care-muted" style="margin:0">Fale com o assistente, acompanhe seus chamados ou peça um reembolso. Todo atendimento tem protocolo.</p>

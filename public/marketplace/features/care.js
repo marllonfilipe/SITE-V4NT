@@ -1,4 +1,4 @@
-/* eslint-disable no-undef, no-func-assign */
+/* eslint-disable no-undef */
 /* VANT Care — customer support, 4-step refund wizard, and full admin suite (Dashboard, Fila, Atendimento, Reembolsos, Equipe). */
 (function () {
   "use strict";

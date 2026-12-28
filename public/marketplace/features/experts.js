@@ -14,7 +14,7 @@ const expertCourse=item=>M.find(course=>String(course.id)===String(item?.courseI
 const expertQuotaLeft=id=>{const ent=expertWorkspace.entitlements.find(x=>x.id===id);if(Number.isFinite(Number(ent?.messagesRemaining)))return Number(ent.messagesRemaining);const used=expertWorkspace.conversations.filter(m=>m.expertId===id&&m.role==="user").length;return Math.max(0,100-used)};
 const localStoreKey=name=>`vant.${name}.v1.${dataAdapter?.getCurrentUser?.()?.id||"guest"}`;
 const readLocalList=name=>{try{return JSON.parse(localStorage.getItem(localStoreKey(name))||"[]")}catch{return[]}};
-const writeLocalList=(name,list)=>{try{localStorage.setItem(localStoreKey(name),JSON.stringify(list))}catch{}};
+const writeLocalList=(name,list)=>{try{localStorage.setItem(localStoreKey(name),JSON.stringify(list))}catch{/* ignore storage errors */}};
 
 async function loadMiniExperts(){
  try{miniExperts=await dataAdapter.loadMiniExperts();if(!miniExperts.length&&dataAdapter.provider==="local")miniExperts=LOCAL_EXPERTS.map(item=>({...item}));const identity=dataAdapter.getCurrentUser();if(identity?.role!=="admin")expertWorkspace=await dataAdapter.loadExpertWorkspace()}catch(error){console.warn("Mini Experts indisponíveis.",error);miniExperts=[]}

@@ -43,7 +43,12 @@
   async function apiCreateTicket(payload) {
     if (!localMode()) return dataAdapter.createSupportTicket(payload);
     const store = loadLocalStore(), id = "tc_" + Date.now().toString(36), protocol = "VC-" + new Date().getFullYear() + "-" + Math.random().toString(16).slice(2, 6).toUpperCase();
-    const ticket = { id, protocol, ...payload, status: "open", assignedTo: "", priority: payload.priority || "normal", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [{ id: "m1", authorRole: "customer", body: payload.description, internal: false, createdAt: new Date().toISOString() }] };
+    const now = new Date().toISOString();
+    const firstName = (typeof user !== "undefined" && user?.name ? String(user.name).split(" ")[0] : "você");
+    const ticket = { id, protocol, ...payload, status: "ai", assignedTo: "", priority: payload.priority || "normal", createdAt: now, updatedAt: now, messages: [
+      { id: "m1", authorRole: "customer", body: payload.description, internal: false, createdAt: now },
+      { id: "m2", authorRole: "ai", body: `Sinto muito pelo transtorno, ${firstName}. Já consultei sua conta, registrei o protocolo ${protocol} e encaminhei os detalhes para acompanhamento. Você pode continuar por aqui ou falar com uma pessoa a qualquer momento.`, internal: false, createdAt: now }
+    ] };
     store.tickets.unshift(ticket); saveLocalStore(store); return ticket;
   }
   async function apiSendMessage(ticketId, body, internal = false) {

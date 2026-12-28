@@ -80,4 +80,23 @@ qi.addEventListener("input",()=>{
 });
 qi.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();hideSuggestions();if(qi.value.trim())renderSearchResults(qi.value)}if(e.key==="Escape")hideSuggestions()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("card"))detail(e.target.dataset.id)});
+const MARKET_TITLES={home:"Início",lib:"Minha biblioteca",experts:"Mini Experts",plans:"Assinaturas",mentor:"Mentor IA",support:"Mentor ao vivo",care:"VANT Care",search:"Busca",category:"Catálogo"};
+function syncMarketplaceTitle(){
+ const b=document.body;
+ if(!b)return;
+ if(b.classList.contains("auth")){document.title="VANT Academy | Login";return}
+ if(b.classList.contains("adm")){document.title="VANT Academy | Admin";return}
+ if($("#pl")?.classList.contains("on")){document.title="VANT Academy | Player";return}
+ if(b.dataset.page==="co"){document.title="VANT Academy | Checkout";return}
+ if(b.dataset.page==="acc"){document.title="VANT Academy | Minha conta";return}
+ const key=b.dataset.v||(typeof view==="string"?view:"home");
+ document.title=`VANT Academy | ${MARKET_TITLES[key]||"Início"}`;
+}
+if(typeof MutationObserver!=="undefined"){
+ const titleObs=new MutationObserver(syncMarketplaceTitle);
+ titleObs.observe(document.body,{attributes:true,attributeFilter:["class","data-page","data-v"]});
+ const plEl=$("#pl");
+ if(plEl)titleObs.observe(plEl,{attributes:true,attributeFilter:["class"]});
+}
 render();
+syncMarketplaceTitle();

@@ -17,10 +17,11 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://v4nt.com.br"),
-  title: "VANT | Ecossistema para Operações Comerciais",
+  title: "VANT",
   applicationName: "VANT",
   description: "A VANT implementa processos e tecnologia e capacita líderes e equipes para operar melhor e evoluir operações comerciais B2B.",
   openGraph: { title: "VANT | Ecossistema para Operações Comerciais", description: "Implementamos processos e tecnologia e preparamos equipes para operar com método, dados e autonomia.", type: "website", locale: "pt_BR" },
+  twitter: { card: "summary_large_image", title: "VANT | Ecossistema para Operações Comerciais", description: "Implementamos processos e tecnologia e preparamos equipes para operar com método, dados e autonomia." },
   icons: { icon: "/images/vant-favicon.png", shortcut: "/images/vant-favicon.png", apple: "/images/vant-favicon.png" },
   manifest: "/manifest.webmanifest",
 };

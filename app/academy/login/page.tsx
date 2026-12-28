@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { academyEntry } from "../paths";
 
 export const metadata: Metadata = {
-  title: "Entrar | VANT Academy",
+  title: "VANT Academy | Login",
   description: "Acesse sua experiência de mentorias na VANT Academy.",
 };
 

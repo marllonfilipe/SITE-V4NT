@@ -6,7 +6,7 @@
 <meta name="description" content="Plataforma de desenvolvimento comercial para profissionais e empresas com cursos, trilhas de aprendizagem e inteligência artificial.">
 <title>VANT Academy | Desenvolvimento comercial para profissionais e empresas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="/marketplace/config/runtime-config.js?v=20261216"></script>
 <script src="/marketplace/intelligence/vant-intelligence.js?v=20261216"></script>
 <script src="/marketplace/integrations/firebase-adapter.js?v=20261216"></script>
@@ -632,6 +632,39 @@ body[data-v=experts] main{max-width:1344px!important;margin:0 auto!important;pad
 .a-nav button[aria-current=true]{background:#241709!important;border:1px solid rgba(255,122,0,.45)!important;color:#fff!important}
 @media(max-width:960px){.mentor-locked-zip,.care-shell{grid-template-columns:1fr!important;padding-inline:16px!important}body[data-v=experts] main{padding:80px 16px 88px!important}}
 @media(max-width:760px){.sub-shell,.lib-shell{padding:84px 16px 88px!important}.vant-wordmark{font-size:26px}}
+/* Refined typography, underline filter tabs & search field */
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-feature-settings:"cv02","cv03","cv04","cv11";line-height:1.58;color:#f2f2f2}
+h1,h2,h3,.sub-price b,.expert-metrics b,.rs-score b{font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif;letter-spacing:-.03em;color:#f7f7f7}
+h1{line-height:1.12;font-weight:800}
+h2{line-height:1.22;font-weight:700}
+p{line-height:1.6}
+header nav button{font-size:14px;font-weight:500;letter-spacing:-.01em}
+.srch button{display:grid;place-items:center;color:#b8b8b8;transition:color .15s}
+.srch button:hover,.srch.on button{color:#ff7a00}
+.srch input{font-size:14px;letter-spacing:-.01em}
+.search-field{position:relative;flex:1;min-width:260px;display:flex;align-items:center}
+.search-field .search-ico{position:absolute;left:15px;color:#8a8a8a;pointer-events:none;display:grid;place-items:center;transition:color .15s}
+.search-field:focus-within .search-ico{color:#ff7a00}
+.search-field .expert-search{width:100%!important;padding:12px 16px 12px 44px!important;background:#141414!important;border:1px solid #262626!important;border-radius:12px!important;color:#f5f5f5!important;font:400 14px/1.4 'Inter',sans-serif!important;transition:border-color .15s,background .15s}
+.search-field .expert-search:focus{outline:none;border-color:rgba(255,122,0,.65)!important;background:#161616!important}
+.search-field .expert-search::placeholder{color:#787878}
+.expert-filters{display:flex!important;align-items:center!important;gap:28px!important;flex-wrap:wrap;margin:24px 0 26px!important}
+.cat-chips,.chips{display:flex!important;align-items:center!important;gap:22px!important;border-bottom:1px solid #1f1f1f!important;padding-bottom:0!important;overflow-x:auto;scrollbar-width:none}
+.cat-chips .chip,.chips button{flex:none;min-height:auto!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:transparent!important;color:#9a9a9a!important;padding:10px 2px 12px!important;font:500 14px/1 'Inter',sans-serif!important;letter-spacing:-.01em;margin-bottom:-1px;transition:color .15s,border-color .15s}
+.cat-chips .chip:hover,.chips button:hover{color:#f5f5f5!important;border-bottom-color:#3a3a3a!important;background:transparent!important}
+.cat-chips .chip[aria-pressed=true],.cat-chips .chip.on,.chips button[aria-pressed=true]{color:#ffffff!important;font-weight:600!important;border-bottom-color:#ff7a00!important;background:transparent!important}
+.support-list .cat-chips{gap:14px!important;flex-wrap:wrap!important}
+.support-list .cat-chips .chip{font-size:13px!important;padding:8px 2px 9px!important}
+.expert-card{padding:26px!important;gap:14px!important}
+.expert-card h2{font-size:21px!important;margin:4px 0 0!important}
+.expert-card p{font-size:14.5px!important;color:#b8b8b8!important;line-height:1.6!important}
+.expert-card-meta span{font-size:13.5px!important;font-weight:500!important;color:#dcdcdc!important}
+.expert-card-meta small{font-size:12.5px!important;color:#8a8a8a!important}
+.sub-card{padding:28px 24px!important}
+.sub-card-top h2{font-size:21px!important;margin:0 0 4px!important}
+.sub-card-top p{font-size:13.5px!important;color:#9e9e9e!important;line-height:1.5!important}
+.sub-price b{font-size:36px!important;line-height:1.05!important}
+.sub-card ul li{font-size:14px!important;color:#c9c9c9!important;line-height:1.5!important}
 </style>
 </head>
 <body class="auth" data-page="home">
@@ -641,7 +674,7 @@ body[data-v=experts] main{max-width:1344px!important;margin:0 auto!important;pad
 <header>
   <div class="brand"><img class="brand-logo-img" src="/images/vant-logo-full.png" alt="VANT"><img class="brand-symbol-img" src="/images/vant-symbol-va.png" alt="VANT"></div>
   <nav aria-label="Principal"><button data-v="home" aria-current="true">Início</button><button data-v="lib">Minha biblioteca</button><button data-v="experts">Mini Experts</button><button data-v="plans">Assinaturas</button><button data-v="mentor">Mentor IA</button><button data-v="support">Mentor ao vivo</button><button data-v="care">VANT Care</button></nav>
-  <div class="srch"><button data-act="srch" aria-label="Buscar">&#9906;</button><input id="q" placeholder="Mentorias, mentores, temas" aria-label="Buscar" autocomplete="off"><div class="srch-drop" id="srch-drop" hidden></div></div><div class="me"><div class="pw"><button class="pbtn" id="pbtn" data-act="pm" aria-haspopup="menu" aria-expanded="false" aria-label="Menu do perfil"><span class="avatar" id="av">M</span><span class="pn" id="pn">Marllon</span>▾</button><div class="pmenu" id="pm" role="menu" hidden></div></div></div>
+  <div class="srch"><button data-act="srch" aria-label="Buscar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button><input id="q" placeholder="Mentorias, mentores, temas" aria-label="Buscar" autocomplete="off"><div class="srch-drop" id="srch-drop" hidden></div></div><div class="me"><div class="pw"><button class="pbtn" id="pbtn" data-act="pm" aria-haspopup="menu" aria-expanded="false" aria-label="Menu do perfil"><span class="avatar" id="av">M</span><span class="pn" id="pn">Marllon</span>▾</button><div class="pmenu" id="pm" role="menu" hidden></div></div></div>
 </header>
 
 <section class="hero" id="hero"></section>
@@ -663,10 +696,10 @@ body[data-v=experts] main{max-width:1344px!important;margin:0 auto!important;pad
 <div class="toast" id="toast" role="status"></div>
 
 <script src="/marketplace/core/catalog.js?v=20261233"></script>
-<script src="/marketplace/features/membership.js?v=20261236"></script>
+<script src="/marketplace/features/membership.js?v=20261237"></script>
 <script src="/marketplace/features/experience.js?v=20261231"></script>
 <script src="/marketplace/core/shell.js?v=20261230"></script>
-<script src="/marketplace/features/experts.js?v=20261236"></script>
+<script src="/marketplace/features/experts.js?v=20261237"></script>
 <script src="/marketplace/features/admin.js?v=20261236"></script>
 <script src="/marketplace/features/care.js?v=20261236"></script>
 </body>

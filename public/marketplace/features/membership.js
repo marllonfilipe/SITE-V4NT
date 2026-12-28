@@ -24,7 +24,8 @@ const VANT_ICONS={
  expert:'<rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
  "mentor-ia":'<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/>',
  "mentor-live":'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
- care:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'
+ care:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
 };
 function vantIcon(kind,size=20){const key=String(kind||"").toLowerCase(),body=VANT_ICONS[key]||(key.includes("pipeline")?VANT_ICONS["pipeline-strategist"]:key.includes("outbound")||key.includes("prospec")?VANT_ICONS["outbound-copilot"]:key.includes("crm")?VANT_ICONS["crm-architect"]:VANT_ICONS.expert);return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">${body}</svg>`}
 let membership={planId:"none",status:"inactive",renewalAt:"",granted:[],purchased:[],liveCredits:0},aiCourseId=1,supportCourseId=1,mentorThreads={},mentorRequests=[],aiChats=[],activeAiChatId="",planPreviewId="professional";

@@ -22,6 +22,47 @@
   gap: .5rem;
 }
 
+.header-cta-academy,
+.mobile-cta-academy {
+  display: none;
+}
+
+.site-header[data-showing-academy="true"] .header-cta-site,
+.site-header[data-showing-academy="true"] .mobile-cta-site,
+main:has(.academy-page-embedded :target) .header-cta-site,
+main:has(.academy-page-embedded :target) .mobile-cta-site {
+  display: none !important;
+}
+
+.site-header[data-showing-academy="true"] .header-cta-academy,
+main:has(.academy-page-embedded :target) .header-cta-academy {
+  display: flex !important;
+  align-items: center;
+}
+
+.site-header[data-showing-academy="true"] .mobile-cta-academy,
+main:has(.academy-page-embedded :target) .mobile-cta-academy {
+  display: flex !important;
+  width: 100%;
+}
+
+.site-header[data-showing-academy="true"] .mobile-cta-academy .academy-access-actions,
+main:has(.academy-page-embedded :target) .mobile-cta-academy .academy-access-actions {
+  width: 100%;
+}
+
+.site-header[data-showing-academy="true"] .mobile-cta-academy .button,
+main:has(.academy-page-embedded :target) .mobile-cta-academy .button {
+  flex: 1 1 0;
+}
+
+@media (max-width: 1000px) {
+  .site-header[data-showing-academy="true"] .header-cta-academy,
+  main:has(.academy-page-embedded :target) .header-cta-academy {
+    display: none !important;
+  }
+}
+
 .academy-access-actions .button {
   min-height: 42px;
   flex: 0 0 auto;

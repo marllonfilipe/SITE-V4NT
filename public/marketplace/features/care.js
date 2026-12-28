@@ -124,13 +124,15 @@
     const hero = document.querySelector("#hero"); if (hero) hero.style.display = "none";
     const center = state.view === "refund" ? refundWizardHtml() : state.view === "chat" && state.detail ? chatHtml() : homeHtml();
     main.innerHTML = `<div class="care-shell">
-      <aside class="support-list"><div class="support-brand"><span class="ai-mark">V</span><div><b>VANT Care</b><small>Suporte e relacionamento</small></div></div>
-        <button class="ai-new" data-care-view="home"><span>＋</span> Novo atendimento</button>
-        <div class="cat-chips" style="margin:10px 0">${[["all", "Todos"], ["open", "Abertos"], ["refund", "Reembolsos"], ["done", "Resolvidos"]].map(([k, l]) => `<button class="chip" style="min-height:32px;padding:0 10px;font-size:11px" data-care-tfilter="${k}" aria-pressed="${state.ticketFilter === k}">${l}</button>`).join("")}</div>
-        <span class="support-label">MEUS CHAMADOS</span>${ticketList()}
+      <section class="care-main-zip">${center}</section>
+      <aside class="care-side-zip">
+        <div class="pn">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Meus chamados</b><button class="btn s sm" data-care-view="home">＋ Novo</button></div>
+          <div class="cat-chips" style="flex-wrap:wrap">${[["all", "Todos"], ["open", "Abertos"], ["refund", "Reembolsos"], ["done", "Resolvidos"]].map(([k, l]) => `<button class="chip" style="min-height:32px;padding:0 10px;font-size:11px" data-care-tfilter="${k}" aria-pressed="${state.ticketFilter === k}">${l}</button>`).join("")}</div>
+          <div class="support-list" style="padding:0;border:0;background:transparent">${ticketList()}</div>
+        </div>
+        <div class="pn">${refundListHtml()}<div class="care-trust" style="margin-top:12px"><b>Atendimento protegido</b><span class="care-muted" style="display:block;margin-top:4px">Seus dados de pagamento são consultados apenas pelo backend autorizado. O VANT Care nunca solicita cartão, CVV ou senha.</span></div></div>
       </aside>
-      <section class="support-chat">${center}</section>
-      <aside class="schedule-card">${refundListHtml()}<div class="care-trust" style="margin-top:16px"><b>Atendimento protegido</b><span class="care-muted" style="display:block;margin-top:4px">Seus dados de pagamento são consultados apenas pelo backend autorizado. O VANT Care nunca solicita cartão, CVV ou senha.</span></div></aside>
     </div>`;
   }
   async function renderCustomer() { await loadCustomer(); render(); }

@@ -27,7 +27,7 @@ const S={};[[1,128,640],[2,96,512],[3,74,301],[4,61,255],[5,88,430],[6,43,190],[
 const getS=id=>S[id]||(S[id]={s:0,r:0,w:0});
 const ST=[{n:"Ana Beatriz Rocha",e:"ana.rocha@exemplo.com",b:4,sp:4088,h:31.5,u:"hoje"},{n:"Carlos Eduardo Lima",e:"carlos.lima@exemplo.com",b:3,sp:3391,h:22,u:"ontem"},{n:"Marina Souza",e:"marina.souza@exemplo.com",b:3,sp:2791,h:27.4,u:"hoje"},{n:"Rodrigo Teixeira",e:"rodrigo.t@exemplo.com",b:2,sp:2694,h:9.8,u:"há 3 dias"},{n:"Patrícia Gomes",e:"patricia.g@exemplo.com",b:2,sp:1894,h:19.2,u:"hoje"},{n:"Felipe Andrade",e:"felipe.a@exemplo.com",b:1,sp:1497,h:14.6,u:"há 2 dias"},{n:"Juliana Pires",e:"juliana.p@exemplo.com",b:1,sp:997,h:6.3,u:"há 5 dias"},{n:"Henrique Costa",e:"henrique.c@exemplo.com",b:1,sp:697,h:11.1,u:"ontem"}];
 const LOG=[{w:"Ana Beatriz Rocha",t:"Motor de Receita",v:1497,d:"há 2 h"},{w:"Rodrigo Teixeira",t:"Prospecção ativa B2B do zero",v:1197,d:"há 5 h"},{w:"Marina Souza",t:"Dados para vendas",v:997,d:"ontem"},{w:"Carlos Eduardo Lima",t:"Funil comercial previsível",v:897,d:"ontem"}];
-const topRow=a=>`<div class="row"><h2>Mais vendidas esta semana</h2><div class="track">${a.map((m,i)=>`<div class="tp"><span class="num">${i+1}</span>${card(m,"post")}</div>`).join("")}</div></div>`;
+const topRow=a=>`<section class="home-zip-sec"><div class="home-zip-head"><h2>Mais vendidas esta semana</h2><button class="lk" type="button" data-cat="Todas">Ver todas</button></div><div class="top-zip-grid">${a.slice(0,6).map((m,i)=>`<button type="button" class="top-zip-card" data-id="${m.id}" aria-label="${esc(m.t)}"><span class="top-zip-num">${i+1}</span>${pt(m.id)}<div class="top-zip-cap">${esc(m.t)}<small>${own.has(m.id)?"Na biblioteca":brl(m.price)}</small></div></button>`).join("")}</div></section>`;
 let libFilter="all";
 function renderBiblioteca(a,score,next){
  if(!a.length)return `<section class="lib-shell"><div class="state-card"><span class="tag m">MINHA BIBLIOTECA</span><h2>Sua biblioteca ainda está vazia</h2><p>Escolha uma mentoria no catálogo ou assine um plano para liberar sua trilha comercial.</p><div class="btns" style="justify-content:center"><button class="btn p" data-v="home">Explorar o catálogo</button><button class="btn s" data-v="plans">Ver planos de assinatura</button></div></div></section>`;
@@ -53,16 +53,16 @@ function renderBiblioteca(a,score,next){
 }
 function render(){document.body.dataset.page="home";document.body.dataset.v=view;const q=$("#q");if(q)q.value="";const sr=document.querySelector(".srch");if(sr)sr.classList.remove("on");const sdr=$("#srch-drop");if(sdr)sdr.hidden=true;
  const pb=PUB(),f=pb[0],a=M.filter(m=>own.has(m.id));
- $("#hero").style.display=view==="home"&&f?"flex":"none";
- if(f){const o=own.has(f.id);$("#hero").innerHTML=`<div class="hero-pt">${pt(f.id)}</div><span class="kick"><i class="tri"></i>Mentoria em destaque</span><h1>${f.t}</h1><div class="meta2"><b class="score">98% recomendam</b><span>2026</span><span class="box">${LV[f.id]||"Iniciante"}</span><span>${f.L.length} aulas</span><span>${dur(f)}</span></div><p>${f.d}</p><div class="btns"><button class="btn p" data-play="${f.id}">▶ ${o?"Continuar":"Assistir prévia"}</button><button class="btn s" data-id="${f.id}">ⓘ Mais informações</button></div>`}
+ $("#hero").style.display=view==="home"&&f?"grid":"none";
+ if(f){const o=own.has(f.id);$("#hero").innerHTML=`<div class="hero-copy"><span class="kick">MENTORIA EM DESTAQUE</span><h1>${esc(f.t)}</h1><div class="meta2"><strong class="score">98% recomendam</strong><span>·</span><span>2026</span><span>·</span><span class="box">${LV[f.id]||"Iniciante"}</span><span>·</span><span>${f.L.length} aulas</span><span>·</span><span>${dur(f)}</span></div><p>${esc(f.d)}</p><div class="btns"><button class="btn p" data-play="${f.id}">▶ ${o?"Continuar":"Assistir prévia"}</button><button class="btn s" data-id="${f.id}">Mais informações</button></div></div><div class="hero-pt">${pt(f.id)}</div>`}
  if(view==="mentor"){renderMentor();renderPM();return}
  if(view==="plans"){renderSubscriptions();renderPM();return}
  if(view==="support"){renderMentorDesk();renderPM();return}
  if(view==="experts"){renderMiniExperts();return}
  if(view==="care"){if(window.VantCare?.render)void window.VantCare.render();renderPM();return}
  const score=typeof revenueScore==="function"?revenueScore():82,next=typeof recommendCourse==="function"?recommendCourse():M[4];
- const rs=`<div class="rs"><div><b>Seu Indicador de Receita</b><small>Estimativa baseada no seu progresso</small></div><div class="rsb"><i style="width:${score}%"></i></div><strong>${score}<small>/100</small></strong><button class="btn s" data-id="${next.id}">Próximo passo: ${esc(next.t)}</button></div>`;
- const top=[...pb].sort((x,y)=>getS(y.id).s-getS(x.id).s).slice(0,8);
+ const rs=`<div class="rs-zip-wrap"><div class="rs-zip"><div><div class="rs-zip-title">Seu Revenue Score</div><div class="rs-zip-sub">Estimativa baseada no seu progresso</div></div><div><div class="rs-zip-bar"><i style="width:${score}%"></i></div><div class="rs-zip-sub" style="margin-top:8px">Complete sua próxima aula para atualizar sua estimativa.</div></div><div class="rs-zip-right"><div class="rs-zip-score"><b>${score}</b><small>/100</small></div><button class="btn p sm" data-id="${next.id}">Próximo passo</button></div></div></div>`;
+ const top=[...pb].sort((x,y)=>getS(y.id).s-getS(x.id).s).slice(0,6);
  $("#main").innerHTML=view==="lib"?renderBiblioteca(a,score,next):rs+row("Continue assistindo",a)+(top.length?topRow(top):"")+[...new Set(pb.map(m=>m.cat))].map(c=>row(c,pb.filter(m=>m.cat===c))).join("");
  renderPM()}
 function detail(id){cur=M.find(m=>m.id==id);const m=cur,o=own.has(id),p=P[id];

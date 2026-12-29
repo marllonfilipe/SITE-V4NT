@@ -231,6 +231,10 @@
       body = `<div class="pn" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Sem responsável (${unassigned.length})</h3><small class="care-muted">Distribui igualmente entre os atendentes online.</small></div><button class="btn p sm" data-care-distribute>Distribuir automaticamente</button></div></div>
       <div class="care-team-grid">${state.team.map((m) => { const active = state.adminQueue.filter((t) => t.assignedTo === m.name && !["resolved", "closed"].includes(t.status)).length; const solved = state.adminQueue.filter((t) => t.assignedTo === m.name && ["resolved", "closed"].includes(t.status)).length; return `<div class="pn"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(m.name)}</b><span class="tag g">Online</span></div><div style="display:flex;gap:16px"><div><b style="font-size:22px">${active}</b><small style="display:block;color:var(--steel)">Em andamento</small></div><div><b style="font-size:22px">${solved}</b><small style="display:block;color:var(--steel)">Resolvidos</small></div></div></div>`; }).join("")}</div>`;
     }
+    if (state.adminTab === "desk" && !state.adminTicketDetail && state.adminQueue.length) {
+      state.adminTicketId = state.adminQueue[0].id;
+      state.adminTicketDetail = await apiGetTicket(state.adminTicketId);
+    }
     if (state.adminTab === "desk" && state.adminTicketDetail) {
       const tk = state.adminTicketDetail.ticket || {}, msgs = state.adminTicketDetail.messages || [];
       const backSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`;

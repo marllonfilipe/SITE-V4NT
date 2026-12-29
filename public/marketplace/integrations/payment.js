@@ -114,7 +114,9 @@
         onReady: () => target.removeAttribute("aria-busy"),
         onSubmit: async ({ formData }) => {
           try {
-            const result = await (isMiniExpert ? adapter.processMiniExpertSubscription : adapter.processSubscription)({ attemptId, planId, formData });
+            const result = isMiniExpert
+              ? await adapter.processMiniExpertSubscription({ attemptId, planId, formData })
+              : await adapter.processSubscription({ attemptId, planId, formData });
             await onResult(result);
           } catch (error) {
             onError(error);

@@ -548,12 +548,15 @@
       },
       async processMiniExpertSubscription(input) {
         const { functions, functionsSdk } = await services();
+        const cardToken = cleanText(input?.formData?.token || input?.cardToken, 600);
+        const paymentMethodId = cleanText(input?.formData?.payment_method_id || input?.paymentMethodId, 40);
+        if (!cardToken || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new Error("Dados do cartão incompletos.");
         const callable = functionsSdk.httpsCallable(functions, "processMiniExpertSubscription");
         const result = await callable({
-          attemptId: cleanText(input.attemptId, 80),
-          planId: cleanText(input.planId, 30),
-          cardToken: cleanText(input.cardToken, 600),
-          paymentMethodId: cleanText(input.paymentMethodId, 40),
+          attemptId: cleanText(input?.attemptId, 80),
+          planId: cleanText(input?.planId, 30),
+          cardToken,
+          paymentMethodId,
         });
         return result.data;
       },

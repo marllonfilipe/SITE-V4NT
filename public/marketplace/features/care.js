@@ -237,25 +237,32 @@
       state.adminTicketId = state.adminQueue[0].id;
       state.adminTicketDetail = await apiGetTicket(state.adminTicketId);
     }
+    main.classList.toggle("adm-chat-full", state.adminTab === "desk" && !!state.adminTicketDetail);
     if (state.adminTab === "desk" && state.adminTicketDetail) {
       const tk = state.adminTicketDetail.ticket || {}, msgs = state.adminTicketDetail.messages || [];
+      const stuName = (item, idx = 0) => item?.customerName || item?.studentName || (typeof ST !== "undefined" && ST[idx % ST.length]?.n) || user?.name || "Ana Paula Ribeiro";
+      const curIdx = Math.max(0, state.adminQueue.findIndex((x) => x.id === tk.id));
+      const curStudent = stuName(tk, curIdx);
       const backSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`;
       const lockSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+      const clipSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
       const sendSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
       const srchSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
       const isInt = state.adminReplyMode === "internal", dq = state.adminSearch.trim().toLowerCase();
-      const filteredQueue = state.adminQueue.filter((item) => !dq || `${item.protocol || ""} ${item.subject || ""} ${item.category || ""}`.toLowerCase().includes(dq));
-      const inboxHtml = `<aside class="zchat-inbox" aria-label="Solicitações de atendimento"><div class="zchat-inbox-head"><b>Solicitações (${filteredQueue.length})</b><button class="btn s sm" data-care-atab="queue">Fila</button></div><div style="padding:8px 8px 4px"><label class="adm-srch" style="min-height:36px;padding:0 10px;min-width:0">${srchSvg}<input id="care-aq" type="search" placeholder="Buscar solicitação…" value="${esc(state.adminSearch)}" aria-label="Buscar solicitações"></label></div><div class="zchat-inbox-list">${filteredQueue.map((item) => {
-        const active = item.id === tk.id, high = item.priority === "high" || item.priority === "urgent";
-        return `<button class="zchat-inbox-item ${active ? "on" : ""}" data-care-admin-ticket="${esc(item.id)}"><span class="zchat-inbox-av">${high ? "!" : "V"}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(item.protocol || "VC")}</b><small>${esc(statusLabel[item.status] || item.status || "Aberto")}</small></div><span>${esc(item.subject || "Chamado")}</span><small>${esc(item.category || "geral")}</small></div></button>`;
+      const files = state.adminFiles || [];
+      const filteredQueue = state.adminQueue.filter((item, idx) => !dq || `${stuName(item, idx)} ${item.protocol || ""} ${item.subject || ""} ${item.category || ""}`.toLowerCase().includes(dq));
+      const inboxHtml = `<aside class="zchat-inbox" aria-label="Solicitações de atendimento"><div class="zchat-inbox-head"><b>Solicitações (${filteredQueue.length})</b><button class="btn s sm" data-care-atab="queue">Fila</button></div><div style="padding:8px 8px 4px"><label class="adm-srch" style="min-height:36px;padding:0 10px;min-width:0">${srchSvg}<input id="care-aq" type="search" placeholder="Buscar aluno ou protocolo…" value="${esc(state.adminSearch)}" aria-label="Buscar solicitações"></label></div><div class="zchat-inbox-list">${filteredQueue.map((item, idx) => {
+        const active = item.id === tk.id, high = item.priority === "high" || item.priority === "urgent", sName = stuName(item, idx);
+        return `<button class="zchat-inbox-item ${active ? "on" : ""}" data-care-admin-ticket="${esc(item.id)}"><span class="zchat-inbox-av">${high ? "!" : esc(sName[0] || "A")}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(sName)}</b><small>${esc(item.protocol || "VC")}</small></div><span>${esc(item.subject || "Chamado")}</span><small>${esc(statusLabel[item.status] || item.status || "Aberto")}</small></div></button>`;
       }).join("") || `<p class="care-muted" style="padding:12px">Sem solicitações na fila.</p>`}</div></aside>`;
-      main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}<div class="care-desk care-desk-3col">${inboxHtml}
+      const attBar = files.length ? `<div class="chat-att-bar">${files.map((f, i) => `<span class="chat-att-chip">${clipSvg}<span>${esc(f.name)} (${Math.max(1, Math.round(f.size / 1024))} KB)</span><button type="button" data-care-att-rm="${i}" aria-label="Remover anexo">✕</button></span>`).join("")}</div>` : "";
+      main.innerHTML = `<div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}<div class="care-desk care-desk-3col">${inboxHtml}
         <section class="zchat-main care-desk-zchat">
           <div class="zchat-top" style="height:auto;padding:14px 20px;flex-wrap:wrap">
             <div class="zchat-top-l">
               <button class="p-back" data-care-atab="queue" aria-label="Voltar à fila">${backSvg}</button>
               <div style="min-width:0">
-                <div class="zchat-title">${esc(tk.subject || "Atendimento")} <span>· ${esc(tk.protocol || "VC")}</span></div>
+                <div class="zchat-title">${esc(curStudent)} <span>· ${esc(tk.subject || "Atendimento")} · ${esc(tk.protocol || "VC")}</span></div>
                 <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap"><span class="tag g">${esc(statusLabel[tk.status] || tk.status || "Em atendimento")}</span><span class="tag ${tk.priority === "high" || tk.priority === "urgent" ? "r" : "m"}">${esc((tk.priority || "normal").toUpperCase())}</span></div>
               </div>
             </div>
@@ -268,23 +275,25 @@
             if (m.internal) return `<div class="zchat-ai-row"><div class="care-desk-av int">${lockSvg}</div><div class="care-desk-note"><div class="care-desk-meta"><b>Nota interna · invisível ao cliente</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
             if (m.authorRole !== "customer" && m.authorRole !== "ai") return `<div class="zchat-user-bubble"><small style="display:block;font-size:11.5px;color:#9a9a9a;margin-bottom:4px">Equipe VANT Care · ${fmt(m.createdAt)}</small>${esc(m.body)}</div>`;
             const isAi = m.authorRole === "ai";
-            const label = isAi ? "Assistente IA" : (tk.customerName || "Cliente");
-            const av = isAi ? `<div class="zchat-ai-av grad">${typeof vantIcon === "function" ? vantIcon("mentor-ia", 15) : "IA"}</div>` : `<div class="zchat-ai-av">${typeof userAvatarHtml === "function" ? userAvatarHtml(15) : "C"}</div>`;
+            const label = isAi ? "Assistente IA" : curStudent;
+            const av = isAi ? `<div class="zchat-ai-av grad">${typeof vantIcon === "function" ? vantIcon("mentor-ia", 15) : "IA"}</div>` : `<div class="zchat-ai-av">${typeof userAvatarHtml === "function" ? userAvatarHtml(15) : esc(curStudent[0] || "A")}</div>`;
             return `<div class="zchat-ai-row">${av}<div class="zchat-ai-body"><div class="care-desk-meta"><b>${esc(label)}</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
           }).join("") || `<p class="care-muted">Nenhuma mensagem registrada neste chamado.</p>`}</div></div>
-          <form class="zchat-foot" id="care-desk-form" style="padding:10px 20px 18px"><div class="zchat-col" style="gap:10px">
+          <form class="zchat-foot" id="care-desk-form" style="padding:10px 20px 14px"><div class="zchat-col" style="gap:8px">
             <div class="cat-chips" style="margin:0">
-              <button type="button" class="chip" data-care-rmode="reply" aria-pressed="${!isInt}">Responder ao cliente</button>
+              <button type="button" class="chip" data-care-rmode="reply" aria-pressed="${!isInt}">Responder a ${esc(curStudent)}</button>
               <button type="button" class="chip" data-care-rmode="internal" aria-pressed="${isInt}">${lockSvg} Nota interna</button>
             </div>
+            ${attBar}
             <div class="zchat-box" style="${isInt ? "border-color:#6b3d12;background:#17110a" : ""}">
-              <textarea id="care-desk-input" rows="2" maxlength="2000" placeholder="${isInt ? "Escreva uma nota interna (invisível ao cliente)…" : "Escreva a resposta. O cliente verá esta mensagem…"}"></textarea>
-              <div class="zchat-box-row"><span class="zchat-note" style="margin:0">${isInt ? "Nota interna · visível só para a equipe" : "Resposta enviada diretamente ao chat do aluno"}</span><button class="zchat-send" type="submit" aria-label="Enviar">${sendSvg}</button></div>
+              <input id="care-desk-file" type="file" multiple hidden>
+              <textarea id="care-desk-input" rows="2" maxlength="2000" placeholder="${isInt ? "Escreva uma nota interna (invisível ao cliente)…" : `Escreva a resposta para ${curStudent}…`}"></textarea>
+              <div class="zchat-box-row"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="chat-att-btn" data-care-attach="1">${clipSvg} Anexar arquivo</button><span class="zchat-note" style="margin:0">${isInt ? "Nota interna · visível só para a equipe" : "Resposta enviada diretamente ao chat do aluno"}</span></div><button class="zchat-send" type="submit" aria-label="Enviar">${sendSvg}</button></div>
             </div>
           </div></form>
         </section>
         <aside class="care-desk-side">
-          <div class="pn"><span class="tag">CLIENTE</span><div class="care-kv"><span>Nome</span><b>${esc(tk.customerName || user?.name || "Aluno VANT")}</b></div><div class="care-kv"><span>E-mail</span><b>${esc(tk.customerEmail || user?.email || "—")}</b></div><div class="care-kv"><span>Categoria</span><b>${esc(tk.category || "geral")}</b></div></div>
+          <div class="pn"><span class="tag">ALUNO</span><div class="care-kv"><span>Nome</span><b>${esc(curStudent)}</b></div><div class="care-kv"><span>E-mail</span><b>${esc(tk.customerEmail || user?.email || "—")}</b></div><div class="care-kv"><span>Categoria</span><b>${esc(tk.category || "geral")}</b></div></div>
           <div class="pn"><span class="tag">RESUMO DA IA</span><p style="margin:6px 0 0;font-size:13.5px;color:#cfcfcf;line-height:1.55">${esc(tk.description || "Triagem concluída pela IA. Verifique pedido, pagamento e acesso do aluno.")}</p></div>
           <div class="pn"><span class="tag">PRODUTO E PAGAMENTO</span><div class="care-kv"><span>Pedido</span><b>${esc(tk.orderId || "Não informado")}</b></div><div class="care-kv"><span>Status</span><b>${esc(statusLabel[tk.status] || tk.status || "Aberto")}</b></div><button class="btn s sm" style="margin-top:8px;width:100%" data-care-desk-grant="${esc(tk.id)}">Liberar acesso manual</button></div>
           <div class="pn"><span class="tag">GESTÃO DO CHAMADO</span>
@@ -292,10 +301,10 @@
             <label class="fld">Responsável<select id="care-desk-assignee"><option value="">Sem responsável</option>${state.team.map((m) => `<option value="${esc(m.name)}" ${tk.assignedTo === m.name ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>
           </div>
         </aside>
-      </div></div>`;
+      </div>`;
       return;
     }
-    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}${body}</div>`;
+    main.innerHTML = `<div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}${body}`;
   }
 
   async function openAdminTicket(id) {
@@ -358,13 +367,26 @@
     else if (event.target.id === "care-aref") { state.adminOnlyRefund = event.target.checked; void renderAdmin(); }
     else if (event.target.id === "care-desk-status" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { status: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Status atualizado."); }
     else if (event.target.id === "care-desk-assignee" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { assignedTo: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Responsável atualizado."); }
+    else if (event.target.id === "care-desk-file") {
+      const picked = [...(event.target.files || [])].map((f) => ({ name: f.name, size: f.size }));
+      if (picked.length) { state.adminFiles = [...(state.adminFiles || []), ...picked]; void renderAdmin(); toast(`${picked.length} arquivo(s) anexado(s).`); }
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const att = event.target.closest("[data-care-attach]");
+    if (att) { const fi = document.querySelector("#care-desk-file"); if (fi) { fi.value = ""; fi.click(); } return; }
+    const rm = event.target.closest("[data-care-att-rm]");
+    if (rm) { state.adminFiles = (state.adminFiles || []).filter((_, i) => i !== Number(rm.dataset.careAttRm)); void renderAdmin(); return; }
   });
   document.addEventListener("submit", async (event) => {
     if (event.target.id === "care-desk-form" && state.adminTicketId) {
       event.preventDefault();
-      const input = document.querySelector("#care-desk-input"), body = input?.value.trim();
-      if (!body) return;
-      try { await apiSendMessage(state.adminTicketId, body, state.adminReplyMode === "internal"); await openAdminTicket(state.adminTicketId); toast(state.adminReplyMode === "internal" ? "Nota interna adicionada." : "Resposta enviada ao cliente."); } catch (err) { toast(err?.message || "Não foi possível enviar."); }
+      const input = document.querySelector("#care-desk-input"), rawBody = input?.value.trim() || "", files = state.adminFiles || [];
+      if (!rawBody && !files.length) return;
+      const attNote = files.length ? `${rawBody ? "\n" : ""}[Anexos: ${files.map((f) => f.name).join(", ")}]` : "";
+      const body = `${rawBody}${attNote}`;
+      state.adminFiles = [];
+      try { await apiSendMessage(state.adminTicketId, body, state.adminReplyMode === "internal"); await openAdminTicket(state.adminTicketId); toast(state.adminReplyMode === "internal" ? "Nota interna adicionada." : "Resposta enviada ao aluno."); } catch (err) { toast(err?.message || "Não foi possível enviar."); }
       return;
     }
     if (event.target.id === "care-message-form") {

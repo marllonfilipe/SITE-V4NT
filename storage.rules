@@ -131,6 +131,22 @@ service firebase.storage {
       allow write: if false;
     }
 
+    match /quarantine/mentor/{courseId}/{uid}/{fileName} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && (admin() || enrolled(courseId))
+        && safeName(fileName)
+        && safeExpertMaterial()
+        && safeQuarantineMetadata(uid, 'mentor', courseId)
+        && request.resource.metadata.targetScope == 'private';
+      allow read, update, delete: if false;
+    }
+
+    match /mentor/{courseId}/attachments/{fileName} {
+      allow read: if resource.metadata.scanStatus == 'clean' && (admin() || enrolled(courseId));
+      allow write: if false;
+    }
+
     match /{path=**} {
       allow read, write: if false;
     }

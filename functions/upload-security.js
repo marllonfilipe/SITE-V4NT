@@ -43,6 +43,9 @@ export function quarantineContract(path, metadata = {}) {
   } else if (parts.length === 5 && parts[0] === "quarantine" && parts[1] === "support") {
     [, , resourceId, uploadedBy, fileName] = parts;
     targetType = "support";
+  } else if (parts.length === 5 && parts[0] === "quarantine" && parts[1] === "mentor") {
+    [, , resourceId, uploadedBy, fileName] = parts;
+    targetType = "mentor";
   } else {
     throw new Error("Unsupported quarantine path");
   }
@@ -56,10 +59,10 @@ export function quarantineContract(path, metadata = {}) {
     ? `courses/${resourceId}/${targetScope}/${uploadId}_${originalName}`
     : targetType === "mini-expert"
       ? `mini-experts/${resourceId}/materials/${uploadId}_${originalName}`
-      : targetType === "mini-expert"
-        ? `mini-experts/${resourceId}/materials/${uploadId}_${originalName}`
-        : targetType === "submission"
-          ? `users/${uploadedBy}/mini-expert-submissions/${resourceId}/${uploadId}_${originalName}`
+      : targetType === "submission"
+        ? `users/${uploadedBy}/mini-expert-submissions/${resourceId}/${uploadId}_${originalName}`
+        : targetType === "mentor"
+          ? `mentor/${resourceId}/attachments/${uploadId}_${originalName}`
           : `support/${resourceId}/attachments/${uploadId}_${originalName}`;
   return { uploadId, targetType, targetScope, resourceId, uploadedBy, originalName, targetPath };
 }

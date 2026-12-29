@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { callExternalAiProvider, extractExternalAiText } from "../domains/ai-provider.js";
 import { couponAppliesToCourse, normalizeCouponCode, syncAdminStateToCollections } from "../domains/catalog-sync.js";
-import { validateConsultancyInput, validateCreatorSubmission } from "../domains/creator-consultancy.js";
+import { validateConsultancyInput, validateCreatorSubmission, validateExpertReview } from "../domains/creator-consultancy.js";
+import { validateMentorReply } from "../domains/admin-ops.js";
+import { quarantineContract } from "../upload-security.js";
 
 test("catalog-sync normaliza cupons e valida regras de aplicabilidade", () => {
   assert.equal(normalizeCouponCode("  vant-20! "), "VANT-20");
@@ -91,9 +93,35 @@ test("functions/index.js exporta os novos callables e segredos de IA externa", a
     "submitCreatorExpert",
     "listCreatorExperts",
     "reviewCreatorExpert",
+    "authorizeMentorUpload",
+    "createExpertReview",
+    "listExpertReviews",
   ]) {
     assert.match(source, new RegExp(`export const ${name} =`));
   }
   assert.match(source, /defineSecret\("VANT_AI_PROVIDER_URL"\)/);
   assert.match(source, /defineSecret\("VANT_AI_PROVIDER_TOKEN"\)/);
+});
+
+test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo", () => {
+  assert.equal(validateExpertReview({ expertId: "exp_1", rating: 5, comment: "Excelente!" }).value.rating, 5);
+  assert.ok(validateExpertReview({ expertId: "exp_1", rating: 6, comment: "Fora" }).error);
+  assert.ok(validateExpertReview({ expertId: "exp_1", rating: 4, comment: "" }).error);
+
+  const reply = validateMentorReply({ uid: "u1", courseId: "1", text: "", attachments: [{ uploadId: "11111111-1111-4111-8111-111111111111", name: "roteiro.pdf", size: 2048, type: "application/pdf" }] });
+  assert.equal(reply.value.attachments.length, 1);
+  assert.match(reply.value.text, /roteiro\.pdf/);
+
+  const uid = "user_123456";
+  const uploadId = "11111111-1111-4111-8111-111111111111";
+  const contract = quarantineContract(`quarantine/mentor/1/${uid}/${uploadId}_roteiro.pdf`, {
+    uploadId,
+    uploadedBy: uid,
+    resourceId: "1",
+    targetType: "mentor",
+    targetScope: "private",
+    originalName: "roteiro.pdf",
+    scanStatus: "pending",
+  });
+  assert.equal(contract.targetPath, `mentor/1/attachments/${uploadId}_roteiro.pdf`);
 });

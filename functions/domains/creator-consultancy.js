@@ -29,6 +29,16 @@ export function validateCreatorSubmission(data = {}) {
   return { value: { name, headline, category, instructions, courseId, monthlyPrice, oneTimePrice } };
 }
 
+export function validateExpertReview(data = {}) {
+  const expertId = clean(data.expertId, 80);
+  const rating = Math.round(Number(data.rating));
+  const comment = clean(data.comment, 1000);
+  if (!safeId(expertId)) return { error: "Mini Expert inválido." };
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Avaliação deve ser de 1 a 5 estrelas." };
+  if (!comment) return { error: "Escreva um comentário para sua avaliação." };
+  return { value: { expertId, rating, comment } };
+}
+
 export function createCreatorConsultancyService({ db, FieldValue, HttpsError, requireAuth, requireAdmin, enforceOperationRate, audit }) {
   const fail = (res) => { if (res.error) throw new HttpsError("invalid-argument", res.error); return res.value; };
 
@@ -99,5 +109,27 @@ export function createCreatorConsultancyService({ db, FieldValue, HttpsError, re
     return { id, status, reviewNote: note };
   }
 
-  return { createConsultancyRequest, listConsultancyRequests, updateConsultancyRequest, submitCreatorExpert, listCreatorExperts, reviewCreatorExpert };
+
+  async function createExpertReview(request) {
+    const { uid, email } = requireAuth(request);
+    const input = fail(validateExpertReview(request.data));
+    await enforceOperationRate(uid, "expert-review", 10, 24 * 60 * 60 * 1000);
+    const userSnap = await db.doc(`users/${uid}`).get();
+    const author = clean(userSnap.data()?.name || email || "Aluno", 120);
+    const ref = db.collection("expertReviews").doc();
+    await ref.create({ ...input, uid, author, createdAt: FieldValue.serverTimestamp() });
+    await audit.record({ actorUid: uid, actorRole: "student", action: "expert.review.created", resource: ref.id, result: "success", metadata: { expertId: input.expertId, rating: input.rating } });
+    return { id: ref.id, ...input, author, createdAt: new Date().toISOString() };
+  }
+
+  async function listExpertReviews(request) {
+    const expertId = clean(request.data?.expertId, 80);
+    const query = expertId && safeId(expertId)
+      ? db.collection("expertReviews").where("expertId", "==", expertId).limit(100)
+      : db.collection("expertReviews").limit(100);
+    const snap = await query.get();
+    return snap.docs.map((d) => ({ id: d.id, expertId: d.data().expertId, rating: Number(d.data().rating) || 5, comment: clean(d.data().comment, 1000), author: clean(d.data().author || "Aluno", 120), createdAt: iso(d.data().createdAt) })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+
+  return { createConsultancyRequest, listConsultancyRequests, updateConsultancyRequest, submitCreatorExpert, listCreatorExperts, reviewCreatorExpert, createExpertReview, listExpertReviews };
 }

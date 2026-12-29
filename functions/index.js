@@ -60,6 +60,11 @@ export const validateMarketplaceSession = onCall({ region: REGION, enforceAppChe
 });
 
 async function authorizedQuarantineActor(contract) {
+  if (contract.targetType === "mentor") {
+    const user = await getAuth().getUser(contract.uploadedBy);
+    if (user.customClaims?.admin === true && user.disabled !== true) return true;
+    return hasCourseAccess(contract.uploadedBy, contract.resourceId);
+  }
   if (contract.targetType === "support") {
     const ticket = await db.doc(`supportTickets/${contract.resourceId}`).get();
     return ticket.exists && ticket.data()?.uid === contract.uploadedBy;
@@ -192,6 +197,16 @@ export const authorizeSupportUpload = onCall({ region: REGION, enforceAppCheck: 
   if (!ticket.exists || ticket.data()?.uid !== uid) throw new HttpsError("permission-denied", "Chamado não pertence à conta.");
   await enforceOperationRate(uid, "support-upload", 5, 60 * 60 * 1000);
   return { uploadId: crypto.randomUUID(), ticketId, uid };
+});
+
+export const authorizeMentorUpload = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), courseId = String(request.data?.courseId || "");
+  if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
+  const user = await getAuth().getUser(uid);
+  const isAdmin = user.customClaims?.admin === true && user.disabled !== true;
+  if (!isAdmin && !(await hasCourseAccess(uid, courseId))) throw new HttpsError("permission-denied", "Acesso à mentoria não autorizado.");
+  await enforceOperationRate(uid, "mentor-upload", 10, 60 * 60 * 1000);
+  return { uploadId: crypto.randomUUID(), courseId, uid };
 });
 
 export const createMentorMessage = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
@@ -1085,3 +1100,5 @@ export const updateConsultancyRequest = adminCallable(creatorConsultancy.updateC
 export const submitCreatorExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.submitCreatorExpert);
 export const listCreatorExperts = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.listCreatorExperts);
 export const reviewCreatorExpert = adminCallable(creatorConsultancy.reviewCreatorExpert);
+export const createExpertReview = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.createExpertReview);
+export const listExpertReviews = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.listExpertReviews);

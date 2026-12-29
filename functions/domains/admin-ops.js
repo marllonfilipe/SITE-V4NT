@@ -15,8 +15,11 @@ export function validateMentorRequestPatch(data = {}) {
 export function validateMentorReply(data = {}) {
   const uid = String(data.uid || ""), courseId = String(data.courseId || ""), body = text(data.text, 1200);
   if (!safeId(uid) || !/^[0-9]{1,6}$/.test(courseId)) return { error: "Conversa inválida." };
-  if (!body) return { error: "Escreva uma mensagem para o aluno." };
-  return { value: { uid, courseId, text: body } };
+  const attachments = Array.isArray(data.attachments)
+    ? data.attachments.slice(0, 5).map((f) => ({ uploadId: text(f?.uploadId, 80), name: text(f?.name, 140), size: Math.max(0, Number(f?.size) || 0), type: text(f?.type, 80) })).filter((f) => f.name)
+    : [];
+  if (!body && !attachments.length) return { error: "Escreva uma mensagem ou anexe um arquivo para o aluno." };
+  return { value: { uid, courseId, text: body || `Arquivo(s) enviado(s): ${attachments.map((f) => f.name).join(", ")}`, attachments } };
 }
 
 export function validateTicketPatch(data = {}) {
@@ -70,11 +73,11 @@ export function createAdminOps({ db, FieldValue, HttpsError, requireAdmin, audit
   }
 
   async function replyMentorMessage(request) {
-    const { uid: actor } = await requireAdmin(request), { uid, courseId, text: body } = fail(validateMentorReply(request.data));
+    const { uid: actor } = await requireAdmin(request), { uid, courseId, text: body, attachments } = fail(validateMentorReply(request.data));
     const ref = db.collection(`users/${uid}/mentorMessages`).doc();
-    await ref.create({ courseId, role: "mentor", text: body, authorUid: actor, createdAt: FieldValue.serverTimestamp() });
-    await audit.record({ actorUid: actor, actorRole: "admin", action: "admin.mentor_message.sent", resource: `users/${uid}/mentorMessages/${ref.id}`, result: "success", metadata: { courseId, characters: body.length } });
-    return { id: ref.id, uid, courseId: Number(courseId), role: "mentor", text: body, createdAt: new Date().toISOString() };
+    await ref.create({ courseId, role: "mentor", text: body, ...(attachments.length ? { attachments } : {}), authorUid: actor, createdAt: FieldValue.serverTimestamp() });
+    await audit.record({ actorUid: actor, actorRole: "admin", action: "admin.mentor_message.sent", resource: `users/${uid}/mentorMessages/${ref.id}`, result: "success", metadata: { courseId, characters: body.length, attachments: attachments.length } });
+    return { id: ref.id, uid, courseId: Number(courseId), role: "mentor", text: body, files: attachments, createdAt: new Date().toISOString() };
   }
 
   async function updateTicket(request) {

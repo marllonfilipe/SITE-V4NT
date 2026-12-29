@@ -169,6 +169,11 @@
       async authorizeSupportUpload() { throw new Error("Anexos de suporte exigem o ambiente Firebase."); },
       async uploadSupportAttachment() { throw new Error("Anexos de suporte exigem o ambiente Firebase."); },
       async loadAdminSupportQueue() { throw new Error("O painel de atendimento exige o ambiente Firebase."); },
+      async listMentorRequestsAdmin() { throw new Error("Os agendamentos exigem o ambiente Firebase."); },
+      async updateMentorRequestAdmin() { throw new Error("Os agendamentos exigem o ambiente Firebase."); },
+      async listMentorMessagesAdmin() { throw new Error("O chat do mentor exige o ambiente Firebase."); },
+      async replyMentorMessageAdmin() { throw new Error("O chat do mentor exige o ambiente Firebase."); },
+      async updateSupportTicketAdmin() { throw new Error("O painel de atendimento exige o ambiente Firebase."); },
       async decideRefundRequest() { throw new Error("A análise financeira exige o ambiente Firebase."); },
       async executeRefundRequest() { throw new Error("A execução financeira exige o ambiente Firebase."); },
       async loadMiniExperts() {
@@ -274,7 +279,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "listMentorRequestsAdmin", "updateMentorRequestAdmin", "listMentorMessagesAdmin", "replyMentorMessageAdmin", "updateSupportTicketAdmin", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

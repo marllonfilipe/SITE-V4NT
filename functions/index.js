@@ -9,6 +9,7 @@ import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { createAutomationRunner } from "./domains/automations.js";
 import { createSecurityService } from "./domains/security.js";
+import { createAdminOps } from "./domains/admin-ops.js";
 import { cleanText, nowDate, validId, validUid } from "./domains/validation.js";
 import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./domains/payments.js";
 import { inspectUpload, quarantineContract } from "./domains/storage.js";
@@ -43,6 +44,7 @@ const runAutomationQueue = createAutomationRunner({
 
 const security = createSecurityService({ db, auth: getAuth(), HttpsError, Timestamp, adminReauthSeconds: ADMIN_REAUTH_SECONDS });
 const { requireAuth, verifyRequestSession, requireAdmin, enforceOperationRate, hasCourseAccess } = security;
+const adminOps = createAdminOps({ db, FieldValue, HttpsError, requireAdmin, audit });
 const support = createSupportService({ db, FieldValue, HttpsError, requireAuth, requireAdmin, enforceOperationRate, audit, mercadoPagoAccessToken, careAiUrl, careAiToken });
 
 export const validateMarketplaceSession = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
@@ -858,7 +860,7 @@ async function requireCleanExpertMaterials(expertId, materials) {
 
 function validateSharedAdminState(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new HttpsError("invalid-argument", "Estado administrativo inválido.");
-  const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity"];
+  const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity", "couponsList", "bumpsList"];
   const selected = Object.fromEntries(allowed.filter((key) => Object.hasOwn(raw, key)).map((key) => [key, raw[key]]));
   let serialized;
   try { serialized = JSON.stringify(selected); } catch { throw new HttpsError("invalid-argument", "Estado administrativo inválido."); }
@@ -998,3 +1000,10 @@ export const saveMiniExpertProgress = onCall({ region: REGION, enforceAppCheck: 
 export const dispatchMarketplaceAutomations = onSchedule({ region: REGION, schedule: "every 5 minutes", timeZone: "America/Sao_Paulo", secrets: [resendApiKey, whatsappAccessToken] }, async () => {
   await runAutomationQueue();
 });
+
+const adminCallable = (handler) => onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, handler);
+export const listMentorRequestsAdmin = adminCallable(adminOps.listMentorRequests);
+export const updateMentorRequestAdmin = adminCallable(adminOps.updateMentorRequest);
+export const listMentorMessagesAdmin = adminCallable(adminOps.listMentorMessages);
+export const replyMentorMessageAdmin = adminCallable(adminOps.replyMentorMessage);
+export const updateSupportTicketAdmin = adminCallable(adminOps.updateTicket);

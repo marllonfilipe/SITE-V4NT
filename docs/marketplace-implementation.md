@@ -116,3 +116,15 @@ Sem essas credenciais não há cobrança real, login Google real, envio real ou 
 - papel: aluno, sem acesso administrativo.
 
 Esta credencial é intencionalmente pública e serve somente à avaliação local. Cada navegador mantém seu próprio progresso; ela não cria usuário no Firebase nem concede acesso a dados compartilhados ou de produção. No código executável fica apenas o verificador PBKDF2 com salt, nunca a senha em texto puro.
+
+## Backend das funções administrativas
+
+Callables exclusivas de administrador (`requireAdmin`, App Check, auditoria) em `functions/domains/admin-ops.js`:
+
+| Função | Uso no painel |
+| --- | --- |
+| `listMentorRequestsAdmin` / `updateMentorRequestAdmin` | Mentor ao vivo → Agendamentos (lista, detalhes e status) |
+| `listMentorMessagesAdmin` / `replyMentorMessageAdmin` | Mentor ao vivo → chat por aluno e resposta do mentor |
+| `updateSupportTicketAdmin` | Atendimento: assumir, resolver, fechar chat, status e responsável |
+
+`saveMarketplaceAdminState` passou a persistir também `couponsList` (lista de cupons) e `bumpsList` (adicionais). No modo local o painel continua funcionando com o armazenamento do navegador.

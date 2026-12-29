@@ -337,6 +337,12 @@
     await renderAdmin();
   }
 
+  async function patchTicket(id, patch) {
+    if (localMode()) { updateLocalTicket(id, patch); return; }
+    try { await dataAdapter.updateSupportTicketAdmin({ ticketId: id, ...patch }); }
+    catch (error) { toast(error?.message || "Não foi possível atualizar o chamado."); throw error; }
+  }
+
   function updateLocalTicket(id, patch) {
     if (!localMode()) return;
     const store = loadLocalStore();
@@ -360,12 +366,12 @@
     else if (t.dataset.careAtab) { state.adminTab = t.dataset.careAtab; void renderAdmin(); }
     else if (t.dataset.careRfil) { state.adminRefundFilter = t.dataset.careRfil; void renderAdmin(); }
     else if (t.dataset.careRmode) { state.adminReplyMode = t.dataset.careRmode; void renderAdmin(); }
-    else if (t.dataset.careDeskClaim) { updateLocalTicket(t.dataset.careDeskClaim, { assignedTo: typeof adminName === "function" ? adminName() : "Equipe VANT", status: "human" }); void openAdminTicket(t.dataset.careDeskClaim); toast("Chamado assumido por você."); }
-    else if (t.dataset.careDeskResolve) { updateLocalTicket(t.dataset.careDeskResolve, { status: "resolved" }); void openAdminTicket(t.dataset.careDeskResolve); toast("Chamado marcado como resolvido."); }
-    else if (t.dataset.careDeskClose) { updateLocalTicket(t.dataset.careDeskClose, { status: "closed" }); state.adminTicketDetail = null; state.adminTicketId = ""; void renderAdmin(); toast("Chat encerrado. Consulte em Chats anteriores."); }
+    else if (t.dataset.careDeskClaim) { void patchTicket(t.dataset.careDeskClaim, { assignedTo: typeof adminName === "function" ? adminName() : "Equipe VANT", status: "human" }).then(() => { toast("Chamado assumido por você."); return openAdminTicket(t.dataset.careDeskClaim); }).catch(() => {}); }
+    else if (t.dataset.careDeskResolve) { void patchTicket(t.dataset.careDeskResolve, { status: "resolved" }).then(() => { toast("Chamado marcado como resolvido."); return openAdminTicket(t.dataset.careDeskResolve); }).catch(() => {}); }
+    else if (t.dataset.careDeskClose) { void patchTicket(t.dataset.careDeskClose, { status: "closed" }).then(() => { state.adminTicketDetail = null; state.adminTicketId = ""; toast("Chat encerrado. Consulte em Chats anteriores."); return renderAdmin(); }).catch(() => {}); }
     else if (t.dataset.careHview) { void apiGetTicket(t.dataset.careHview).then((d) => { state.historyDetail = d; return renderAdmin(); }); }
     else if (t.hasAttribute("data-care-hclose")) { if (event.target.closest(".modal") && !event.target.closest(".x")) return; state.historyDetail = null; void renderAdmin(); }
-    else if (t.dataset.careDeskGrant) { if (typeof M !== "undefined" && M[0]) own.add(M[0].id); updateLocalTicket(t.dataset.careDeskGrant, { status: "resolved" }); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); }
+    else if (t.dataset.careDeskGrant) { if (typeof M !== "undefined" && M[0]) own.add(M[0].id); void patchTicket(t.dataset.careDeskGrant, { status: "resolved" }).catch(() => {}); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); }
     else if (t.hasAttribute("data-care-export")) exportQueueCsv();
     else if (t.hasAttribute("data-care-internal-new")) {
       const adm = document.querySelector("#adm"); if (!adm) return;
@@ -377,7 +383,10 @@
     }
     else if (t.hasAttribute("data-care-distribute")) {
       if (localMode()) { const store = loadLocalStore(); let i = 0; store.tickets.forEach((tk) => { if (!tk.assignedTo && !["resolved", "closed"].includes(tk.status)) { tk.assignedTo = state.team[i % state.team.length].name; i++; } }); saveLocalStore(store); void renderAdmin(); toast("Chamados distribuídos."); }
-      else toast("Configure papéis de equipe no Firebase para atribuição persistente.");
+      else {
+        const pending = state.adminQueue.filter((tk) => !tk.assignedTo && !["resolved", "closed"].includes(tk.status)); let i = 0;
+        void Promise.all(pending.map((tk) => patchTicket(tk.id, { assignedTo: state.team[i++ % state.team.length].name }))).then(() => { toast("Chamados distribuídos."); return renderAdmin(); }).catch(() => {});
+      }
     }
     else if (t.dataset.careAdminTicket) void openAdminTicket(t.dataset.careAdminTicket);
     else if (t.hasAttribute("data-care-close")) t.closest("#care-admin-modal")?.remove();
@@ -389,8 +398,8 @@
     if (event.target.id === "care-ast") { state.adminStatus = event.target.value; void renderAdmin(); }
     else if (event.target.id === "care-acat") { state.adminCategory = event.target.value; void renderAdmin(); }
     else if (event.target.id === "care-aref") { state.adminOnlyRefund = event.target.checked; void renderAdmin(); }
-    else if (event.target.id === "care-desk-status" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { status: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Status atualizado."); }
-    else if (event.target.id === "care-desk-assignee" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { assignedTo: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Responsável atualizado."); }
+    else if (event.target.id === "care-desk-status" && state.adminTicketId) { void patchTicket(state.adminTicketId, { status: event.target.value }).then(() => { toast("Status atualizado."); return openAdminTicket(state.adminTicketId); }).catch(() => {}); }
+    else if (event.target.id === "care-desk-assignee" && state.adminTicketId) { void patchTicket(state.adminTicketId, { assignedTo: event.target.value }).then(() => { toast("Responsável atualizado."); return openAdminTicket(state.adminTicketId); }).catch(() => {}); }
     else if (event.target.id === "care-desk-file") {
       const picked = [...(event.target.files || [])].map((f) => ({ name: f.name, size: f.size }));
       if (picked.length) { state.adminFiles = [...(state.adminFiles || []), ...picked]; void renderAdmin(); toast(`${picked.length} arquivo(s) anexado(s).`); }

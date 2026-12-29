@@ -97,6 +97,8 @@ test("functions/index.js exporta os novos callables e segredos de IA externa", a
     "getCourseVideoUrl",
     "createExpertReview",
     "listExpertReviews",
+    "processMiniExpertSubscription",
+    "cancelMiniExpertSubscription",
   ]) {
     assert.match(source, new RegExp(`export const ${name} =`));
   }
@@ -129,4 +131,22 @@ test("valida avaliações de Mini Experts, vídeo de aulas e anexos/quarentena d
   assert.match(uploadSecurity, /mentor\/\$\{resourceId\}\/attachments\//);
   assert.match(storageRules, /match \/quarantine\/mentor\/\{courseId\}\/\{uid\}\/\{fileName\}/);
   assert.match(storageRules, /match \/mentor\/\{courseId\}\/attachments\/\{fileName\}/);
+});
+
+test("catalog-sync espelha miniExpertPlans com expertIds vinculados e kind=mini_expert", async () => {
+  const writes = [];
+  await syncAdminStateToCollections({
+    db: { doc: (path) => ({ path }), batch: () => ({ set: (ref, data) => writes.push({ path: ref.path, data }), commit: async () => {} }) },
+    FieldValue: { serverTimestamp: () => "TS" },
+    actorUid: "admin-1",
+    state: {
+      miniExpertPlans: [
+        { id: "mini-pro", name: "Profissional", price: 497, limit: "Até 3 Mini Experts", expertIds: ["pipeline-strategist", "outbound-copilot"], active: true },
+      ],
+    },
+  });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].path, "subscriptionPlans/mini-pro");
+  assert.equal(writes[0].data.kind, "mini_expert");
+  assert.deepEqual(writes[0].data.expertIds, ["pipeline-strategist", "outbound-copilot"]);
 });

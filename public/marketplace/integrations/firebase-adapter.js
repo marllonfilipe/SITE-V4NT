@@ -546,6 +546,22 @@
           currentPeriodEnd: cleanText(data.currentPeriodEnd, 40),
         };
       },
+      async processMiniExpertSubscription(input) {
+        const { functions, functionsSdk } = await services();
+        const callable = functionsSdk.httpsCallable(functions, "processMiniExpertSubscription");
+        const result = await callable({
+          attemptId: cleanText(input.attemptId, 80),
+          planId: cleanText(input.planId, 30),
+          cardToken: cleanText(input.cardToken, 600),
+          paymentMethodId: cleanText(input.paymentMethodId, 40),
+        });
+        return result.data;
+      },
+      async cancelMiniExpertSubscription() {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "cancelMiniExpertSubscription")({});
+        return { status: result?.data?.status === "cancelled" ? "cancelled" : "pending" };
+      },
       async cancelSubscription() {
         const { functions, functionsSdk } = await services();
         const callable = functionsSdk.httpsCallable(functions, "cancelMarketplaceSubscription");
@@ -616,15 +632,17 @@
         const firebaseUser = await currentUser();
         const { db, firestoreSdk } = await services();
         const userRef = firestoreSdk.doc(db, "users", firebaseUser.uid);
-        const [entitlements, conversations, progress] = await Promise.all([
+        const [entitlements, conversations, progress, miniSub] = await Promise.all([
           firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertEntitlements")),
           firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertConversations")),
           firestoreSdk.getDocs(firestoreSdk.collection(userRef, "expertProgress")),
+          firestoreSdk.getDoc(firestoreSdk.doc(userRef, "subscriptions", "mini-experts")).catch(() => null),
         ]);
         return {
           entitlements: entitlements.docs.map((item) => ({ id: item.id, ...item.data() })),
           conversations: conversations.docs.map((item) => ({ id: item.id, ...item.data(), createdAt: item.data().createdAt?.toDate?.().toISOString?.() || "" })).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).slice(-300),
           progress: progress.docs.map((item) => ({ id: item.id, ...item.data() })),
+          subscription: miniSub && miniSub.exists() ? { id: miniSub.id, ...miniSub.data(), currentPeriodEnd: miniSub.data().currentPeriodEnd || "" } : null,
         };
       },
       async chatMiniExpert(input) {

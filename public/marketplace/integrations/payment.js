@@ -94,7 +94,7 @@
     });
   }
 
-  async function mountSubscription({ adapter, config, amount, payer, planId, onResult, onError }) {
+  async function mountSubscription({ adapter, config, amount, payer, planId, isMiniExpert = false, onResult, onError }) {
     await unmount();
     const attemptId = newAttemptId();
     const target = document.getElementById("subscriptionBrick_container");
@@ -114,7 +114,7 @@
         onReady: () => target.removeAttribute("aria-busy"),
         onSubmit: async ({ formData }) => {
           try {
-            const result = await adapter.processSubscription({ attemptId, planId, formData });
+            const result = await (isMiniExpert ? adapter.processMiniExpertSubscription : adapter.processSubscription)({ attemptId, planId, formData });
             await onResult(result);
           } catch (error) {
             onError(error);

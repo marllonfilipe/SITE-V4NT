@@ -565,6 +565,39 @@ export const processMarketplacePayment = onCall({ region: REGION, enforceAppChec
   return result;
 });
 
+const MINI_EXPERT_PLAN_DEFAULTS = {
+  "mini-start": { name: "Mini Experts Inicial", amount: 297, maxExperts: 1, expertIds: ["pipeline-strategist"] },
+  "mini-pro": { name: "Mini Experts Profissional", amount: 497, maxExperts: 3, expertIds: ["pipeline-strategist", "outbound-copilot", "crm-architect"] },
+  "mini-business": { name: "Mini Experts Empresas", amount: 897, maxExperts: 7, expertIds: ["pipeline-strategist", "outbound-copilot", "crm-architect"] },
+};
+
+async function getMiniExpertPlan(planId) {
+  const fallback = MINI_EXPERT_PLAN_DEFAULTS[planId];
+  const snapshot = await db.doc(`subscriptionPlans/${planId}`).get();
+  if (!snapshot.exists) return fallback || null;
+  const value = snapshot.data();
+  if (value.active !== true || (value.kind && value.kind !== "mini_expert")) return null;
+  const amount = Number(value.price);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) throw new HttpsError("failed-precondition", "Configuração do plano Mini Expert inválida.");
+  const expertIds = Array.isArray(value.expertIds) && value.expertIds.length
+    ? [...new Set(value.expertIds.map(String).filter(validId))].slice(0, 30)
+    : (fallback?.expertIds || []);
+  return {
+    name: cleanText(value.name || fallback?.name || planId, 60),
+    amount: Math.round(amount * 100) / 100,
+    expertIds,
+  };
+}
+
+async function hasMiniExpertSubscriptionAccess(uid, expertId) {
+  const subSnap = await db.doc(`users/${uid}/subscriptions/mini-experts`).get();
+  if (!subSnap.exists) return false;
+  const sub = subSnap.data();
+  if (sub?.status !== "active" || Number(sub?.expiresAt?.toMillis?.() || 0) <= Date.now()) return false;
+  const linked = Array.isArray(sub.expertIds) ? sub.expertIds.map(String) : [];
+  return linked.includes(String(expertId)) || linked.includes("*");
+}
+
 const SUBSCRIPTION_PLANS = {
   essential: { name: "VANT Academy Essential", amount: 229, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 0 },
   professional: { name: "VANT Academy Professional", amount: 329, courseIds: ["1", "2", "3", "4", "5", "6", "7", "8"], liveCredits: 0 },
@@ -751,7 +784,7 @@ async function failPaymentEvent(ref) {
 
 async function syncProviderSubscription(provider, invoice = null) {
   if (!validId(provider?.id)) throw new Error("Invalid subscription");
-  const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), plan = await getSubscriptionPlan(index?.planId);
+  const indexRef = db.doc(`subscriptionIndex/${provider.id}`), indexSnapshot = await indexRef.get(), index = indexSnapshot.data(), isMini = index?.kind === "mini_expert", plan = isMini ? await getMiniExpertPlan(index?.planId) : await getSubscriptionPlan(index?.planId);
   if (!indexSnapshot.exists || !validUid(index?.uid) || !validId(index?.subscriptionId) || !plan) throw new Error("Unknown subscription");
   if (String(provider.external_reference || "") !== index.subscriptionId) throw new Error("Subscription reference mismatch");
   let invoiceStatus = "";
@@ -763,13 +796,18 @@ async function syncProviderSubscription(provider, invoice = null) {
   }
   const reversed = ["rejected", "cancelled", "refunded", "charged_back"].includes(invoiceStatus);
   const active = provider.status === "authorized" && !reversed, period = active ? subscriptionPeriod(provider.next_payment_date) : { currentPeriodEnd: new Date().toISOString(), expiresAt: Timestamp.now() };
-  const ref = db.doc(`users/${index.uid}/subscriptions/current`), current = await ref.get();
+  const ref = db.doc(`users/${index.uid}/subscriptions/${isMini ? "mini-experts" : "current"}`), current = await ref.get();
   if (!current.exists || current.data()?.subscriptionId !== index.subscriptionId || current.data()?.providerSubscriptionId !== String(provider.id)) throw new Error("Subscription owner mismatch");
   const update = { status: active ? "active" : reversed ? invoiceStatus : "inactive", ...period, updatedAt: FieldValue.serverTimestamp() };
-  if (invoice && active) update.liveCredits = plan.liveCredits;
-  if (!active) update.liveCredits = 0;
+  if (!isMini && invoice && active) update.liveCredits = plan.liveCredits;
+  if (!isMini && !active) update.liveCredits = 0;
   const batch = db.batch();
   batch.set(ref, update, { merge: true });
+  if (isMini && Array.isArray(plan.expertIds)) {
+    for (const eid of plan.expertIds) {
+      batch.set(db.doc(`users/${index.uid}/expertEntitlements/${eid}`), active ? { expertId: eid, active: true, source: "mini_expert_subscription", planId: index.planId, updatedAt: FieldValue.serverTimestamp() } : { active: false, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+  }
   batch.set(indexRef, { status: update.status, currentPeriodEnd: period.currentPeriodEnd, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();
   return { ignored: false, index };
@@ -905,7 +943,7 @@ async function requireCleanExpertMaterials(expertId, materials) {
 
 function validateSharedAdminState(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new HttpsError("invalid-argument", "Estado administrativo inválido.");
-  const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity", "couponsList", "bumpsList"];
+  const allowed = ["catalog", "subscriptionPlans", "bump", "coupon", "autoRules", "autoLog", "stats", "students", "activity", "couponsList", "bumpsList", "miniExpertPlans"];
   const selected = Object.fromEntries(allowed.filter((key) => Object.hasOwn(raw, key)).map((key) => [key, raw[key]]));
   let serialized;
   try { serialized = JSON.stringify(selected); } catch { throw new HttpsError("invalid-argument", "Estado administrativo inválido."); }
@@ -1022,10 +1060,15 @@ export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, co
   const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), message = cleanText(request.data?.message, 1200);
   if (!validId(expertId) || !message) throw new HttpsError("invalid-argument", "Mensagem inválida.");
   await enforceOperationRate(uid, "expert-message", 20, 60000);
-  const [expertSnapshot, entitlement] = await Promise.all([db.doc(`miniExperts/${expertId}`).get(), db.doc(`users/${uid}/expertEntitlements/${expertId}`).get()]);
+  const [expertSnapshot, entitlement, viaMiniSub] = await Promise.all([
+    db.doc(`miniExperts/${expertId}`).get(),
+    db.doc(`users/${uid}/expertEntitlements/${expertId}`).get(),
+    hasMiniExpertSubscriptionAccess(uid, expertId),
+  ]);
   const expert = expertSnapshot.data();
-  if (!expertSnapshot.exists || expert.status !== "published" || !entitlement.exists || entitlement.data()?.active !== true) throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
-  if (!(await hasCourseAccess(uid, String(expert.courseId)))) throw new HttpsError("permission-denied", "A mentoria vinculada não está disponível para esta conta.");
+  const hasEntitlement = entitlement.exists && entitlement.data()?.active === true;
+  if (!expertSnapshot.exists || expert.status !== "published" || (!hasEntitlement && !viaMiniSub)) throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
+  if (!viaMiniSub && entitlement.data()?.source !== "mini_expert_subscription" && !(await hasCourseAccess(uid, String(expert.courseId)))) throw new HttpsError("permission-denied", "A mentoria vinculada não está disponível para esta conta.");
   const [versionSnapshot, courseSnapshot] = await Promise.all([db.doc(`miniExperts/${expertId}/versions/${expert.publishedVersionId}`).get(), db.doc(`catalog/${expert.courseId}`).get()]);
   if (!versionSnapshot.exists) throw new HttpsError("failed-precondition", "Versão publicada indisponível.");
   await consumeExpertBudget(uid, expertId, message.length);
@@ -1055,9 +1098,14 @@ export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, co
 export const saveMiniExpertProgress = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), goal = cleanText(request.data?.goal, 300);
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
-  const [expertSnapshot, entitlement] = await Promise.all([db.doc(`miniExperts/${expertId}`).get(), db.doc(`users/${uid}/expertEntitlements/${expertId}`).get()]);
+  const [expertSnapshot, entitlement, viaMiniSub] = await Promise.all([
+    db.doc(`miniExperts/${expertId}`).get(),
+    db.doc(`users/${uid}/expertEntitlements/${expertId}`).get(),
+    hasMiniExpertSubscriptionAccess(uid, expertId),
+  ]);
   const expert = expertSnapshot.data();
-  if (!expertSnapshot.exists || expert.status !== "published" || !entitlement.exists || entitlement.data()?.active !== true || !(await hasCourseAccess(uid, String(expert.courseId)))) {
+  const hasEntitlement = entitlement.exists && entitlement.data()?.active === true;
+  if (!expertSnapshot.exists || expert.status !== "published" || (!hasEntitlement && !viaMiniSub) || (!viaMiniSub && entitlement.data()?.source !== "mini_expert_subscription" && !(await hasCourseAccess(uid, String(expert.courseId))))) {
     throw new HttpsError("permission-denied", "Acesso ao Mini Expert não autorizado.");
   }
   const tasks = Array.isArray(request.data?.tasks) ? request.data.tasks.slice(0, 12).map((task, index) => ({
@@ -1126,3 +1174,113 @@ export const listCreatorExperts = onCall({ region: REGION, enforceAppCheck: true
 export const reviewCreatorExpert = adminCallable(creatorConsultancy.reviewCreatorExpert);
 export const createExpertReview = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.createExpertReview);
 export const listExpertReviews = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.listExpertReviews);
+
+export const processMiniExpertSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
+  const { uid, email } = requireAuth(request), data = request.data || {}, planId = cleanText(data.planId, 30), attemptId = String(data.attemptId || "");
+  const completed = await completedCheckoutResult(attemptId, "mini_expert_subscription", uid);
+  if (completed) return completed;
+  const plan = await getMiniExpertPlan(planId);
+  if (!plan) throw new HttpsError("invalid-argument", "Plano de Mini Experts inválido.");
+  const cardToken = cleanText(data.cardToken, 600), paymentMethodId = cleanText(data.paymentMethodId, 40);
+  if (!cardToken || !/^[a-z0-9_-]{2,40}$/i.test(paymentMethodId)) throw new HttpsError("invalid-argument", "Dados tokenizados do cartão incompletos.");
+  const current = await db.doc(`users/${uid}/subscriptions/mini-experts`).get();
+  if (current.exists && current.data()?.status === "active" && Number(current.data()?.expiresAt?.toMillis?.() || 0) > Date.now()) {
+    throw new HttpsError("already-exists", "Esta conta já possui uma assinatura ativa de Mini Experts.");
+  }
+  const fingerprint = checkoutFingerprint({ uid, planId, amount: plan.amount, currency: "BRL", kind: "mini_expert_subscription" });
+  const userLock = checkoutFingerprint({ uid, kind: "mini_expert_subscription" });
+  const attempt = await beginCheckoutAttempt({
+    attemptId, kind: "mini_expert_subscription", uid, fingerprint, lockKey: userLock,
+    pendingResult: { subscriptionId: attemptId, planId, status: "pending", currentPeriodEnd: "", expertIds: plan.expertIds },
+  });
+  if (attempt.mode !== "process") return attempt.result;
+  try { await enforceCheckoutRate(uid); } catch (error) {
+    await failCheckoutAttempt(attempt.attemptRef, "", attempt.lockRef);
+    throw error;
+  }
+  const subscriptionId = attemptId;
+  let response, provider;
+  try {
+    response = await fetch("https://api.mercadopago.com/preapproval", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${mercadoPagoAccessToken.value()}`,
+        "Content-Type": "application/json",
+        "X-Idempotency-Key": subscriptionId,
+      },
+      body: JSON.stringify({
+        reason: plan.name,
+        external_reference: subscriptionId,
+        payer_email: email,
+        card_token_id: cardToken,
+        auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: plan.amount, currency_id: "BRL" },
+        back_url: `${appBaseUrl.value().replace(/\/$/, "")}/marketplace.html`,
+        status: "authorized",
+      }),
+    });
+    provider = await response.json();
+  } catch (error) {
+    await failCheckoutAttempt(attempt.attemptRef, "", attempt.lockRef);
+    throw error;
+  }
+  const providerAmount = Number(provider?.auto_recurring?.transaction_amount), providerCurrency = String(provider?.auto_recurring?.currency_id || "");
+  if (!response.ok || !validId(provider.id) || provider.status !== "authorized" || String(provider.external_reference || "") !== subscriptionId
+    || providerCurrency !== "BRL" || Math.round(providerAmount * 100) !== Math.round(plan.amount * 100)) {
+    await blockCheckoutAttempt(attempt.attemptRef, attempt.lockRef, "provider_contract_mismatch");
+    throw new HttpsError("failed-precondition", "O provedor não autorizou a assinatura de Mini Experts com os valores esperados.");
+  }
+  const period = subscriptionPeriod(provider.next_payment_date);
+  const record = {
+    subscriptionId,
+    providerSubscriptionId: String(provider.id),
+    provider: "mercado_pago",
+    kind: "mini_expert",
+    planId,
+    status: "active",
+    expertIds: plan.expertIds,
+    ...period,
+    updatedAt: FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
+  };
+  const result = { subscriptionId, planId, status: "active", currentPeriodEnd: period.currentPeriodEnd, expertIds: plan.expertIds };
+  await db.runTransaction(async (transaction) => {
+    const subRef = db.doc(`users/${uid}/subscriptions/mini-experts`);
+    const curSnap = await transaction.get(subRef);
+    if (curSnap.exists && curSnap.data()?.status === "active" && curSnap.data()?.subscriptionId !== subscriptionId) {
+      throw new HttpsError("already-exists", "Outra assinatura de Mini Experts já foi ativada para esta conta.");
+    }
+    transaction.set(subRef, record, { merge: false });
+    transaction.set(db.doc(`subscriptionIndex/${provider.id}`), { uid, subscriptionId, planId, kind: "mini_expert", providerSubscriptionId: String(provider.id), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: false });
+    for (const expertId of plan.expertIds) {
+      const entRef = db.doc(`users/${uid}/expertEntitlements/${expertId}`);
+      transaction.set(entRef, { expertId, active: true, source: "mini_expert_subscription", planId, subscriptionId, grantedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+    transaction.set(attempt.attemptRef, { status: "completed", result, providerSubscriptionId: String(provider.id), leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    transaction.set(attempt.lockRef, { status: "released", leaseUntil: 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+  await audit.record({ actorUid: uid, actorRole: "student", action: "mini_expert_subscription.activated", resource: subscriptionId, result: "success", metadata: { planId, expertIds: plan.expertIds } });
+  return result;
+});
+
+export const cancelMiniExpertSubscription = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [mercadoPagoAccessToken] }, async (request) => {
+  const { uid } = requireAuth(request);
+  const subRef = db.doc(`users/${uid}/subscriptions/mini-experts`), snap = await subRef.get();
+  if (!snap.exists) throw new HttpsError("not-found", "Assinatura de Mini Experts não encontrada.");
+  const sub = snap.data();
+  if (sub.status === "cancelled") return { status: "cancelled" };
+  if (validId(sub.providerSubscriptionId)) {
+    const response = await fetch(`https://api.mercadopago.com/preapproval/${sub.providerSubscriptionId}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${mercadoPagoAccessToken.value()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "canceled" }),
+    });
+    if (!response.ok) throw new HttpsError("failed-precondition", "Não foi possível cancelar a assinatura no provedor.");
+  }
+  const batch = db.batch();
+  batch.set(subRef, { status: "cancelled", cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const entsSnap = await db.collection(`users/${uid}/expertEntitlements`).where("source", "==", "mini_expert_subscription").get();
+  entsSnap.docs.forEach((doc) => batch.set(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true }));
+  await batch.commit();
+  await audit.record({ actorUid: uid, actorRole: "student", action: "mini_expert_subscription.cancelled", resource: String(sub.subscriptionId || "mini-experts"), result: "success", metadata: { planId: sub.planId || "" } });
+  return { status: "cancelled" };
+});

@@ -9,7 +9,7 @@ const expertEsc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;",
 const expertMoney=cents=>r2((Number(cents)||0)/100);
 const expertId=()=>`expert_${Date.now().toString(36)}`;
 const activeAdminExpert=()=>adminMiniExperts.find(item=>item.id===activeExpertId)||null;
-const expertEntitled=id=>expertWorkspace.entitlements.some(item=>item.id===id&&item.active===true);
+const expertEntitled=id=>expertWorkspace.entitlements.some(item=>item.id===id&&item.active===true)||(expertWorkspace.subscription?.status==="active"&&Array.isArray(expertWorkspace.subscription.expertIds)&&(expertWorkspace.subscription.expertIds.includes(id)||expertWorkspace.subscription.expertIds.includes("*")));
 const expertCourse=item=>M.find(course=>String(course.id)===String(item?.courseId));
 const expertQuotaLeft=id=>{const ent=expertWorkspace.entitlements.find(x=>x.id===id);if(Number.isFinite(Number(ent?.messagesRemaining)))return Number(ent.messagesRemaining);const used=expertWorkspace.conversations.filter(m=>m.expertId===id&&m.role==="user").length;return Math.max(0,100-used)};
 const localStoreKey=name=>`vant.${name}.v1.${dataAdapter?.getCurrentUser?.()?.id||"guest"}`;

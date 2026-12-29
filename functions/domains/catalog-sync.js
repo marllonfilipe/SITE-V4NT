@@ -60,6 +60,7 @@ export async function syncAdminStateToCollections({ db, FieldValue, state, actor
       if (!safeId(id)) continue;
       batch.set(db.doc(`subscriptionPlans/${id}`), {
         id,
+        kind: "academy",
         name: clean(plan.name, 60),
         price: Number(plan.price) || 0,
         priceCents: cents(plan.price),
@@ -69,6 +70,28 @@ export async function syncAdminStateToCollections({ db, FieldValue, state, actor
         features: Array.isArray(plan.features) ? plan.features.map((f) => clean(f, 160)).filter(Boolean).slice(0, 20) : [],
         featured: plan.featured === true,
         premium: plan.premium === true,
+        active: plan.active !== false,
+        ...stamp,
+      }, { merge: true });
+      ops++;
+    }
+  }
+
+  if (Array.isArray(state.miniExpertPlans)) {
+    for (const plan of state.miniExpertPlans.slice(0, 20)) {
+      const id = clean(plan?.id, 60);
+      if (!safeId(id)) continue;
+      batch.set(db.doc(`subscriptionPlans/${id}`), {
+        id,
+        kind: "mini_expert",
+        name: clean(plan.name, 60),
+        price: Number(plan.price) || 0,
+        priceCents: cents(plan.price),
+        limit: clean(plan.limit, 80),
+        expertIds: Array.isArray(plan.expertIds) ? [...new Set(plan.expertIds.map((x) => clean(x, 80)).filter(safeId))].slice(0, 30) : [],
+        description: clean(plan.description, 320),
+        features: Array.isArray(plan.features) ? plan.features.map((f) => clean(f, 180)).filter(Boolean).slice(0, 20) : [],
+        featured: plan.featured === true,
         active: plan.active !== false,
         ...stamp,
       }, { merge: true });

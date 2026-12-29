@@ -130,6 +130,20 @@
           currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
         };
       },
+      async processMiniExpertSubscription({ planId }) {
+        const plan = (typeof MINI_EXPERT_PLANS !== "undefined" ? MINI_EXPERT_PLANS : []).find((p) => p.id === planId);
+        if (!plan) throw new Error("Plano de Mini Experts inválido.");
+        return {
+          subscriptionId: `local_mini_${Date.now().toString(36)}`,
+          planId,
+          status: "active",
+          expertIds: [...(plan.expertIds || [])],
+          currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
+        };
+      },
+      async cancelMiniExpertSubscription() {
+        return { status: "cancelled" };
+      },
       async cancelSubscription() {
         if (!identity) throw new Error("Entre em sua conta para cancelar a assinatura.");
         return { status: "cancelled" };
@@ -296,7 +310,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "listMentorRequestsAdmin", "updateMentorRequestAdmin", "listMentorMessagesAdmin", "replyMentorMessageAdmin", "updateSupportTicketAdmin", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadPublicCatalog", "validateCheckoutCoupon", "chatAiTutor", "grantCourseAccessAdmin", "createConsultancyRequest", "listConsultancyRequests", "updateConsultancyRequest", "submitCreatorExpert", "listCreatorExperts", "authorizeCourseVideoUpload", "uploadCourseVideo", "getCourseVideoUrl", "authorizeMentorUpload", "uploadMentorAttachment", "createExpertReview", "listExpertReviews", "reviewCreatorExpert", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "processMiniExpertSubscription", "cancelMiniExpertSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "listMentorRequestsAdmin", "updateMentorRequestAdmin", "listMentorMessagesAdmin", "replyMentorMessageAdmin", "updateSupportTicketAdmin", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadPublicCatalog", "validateCheckoutCoupon", "chatAiTutor", "grantCourseAccessAdmin", "createConsultancyRequest", "listConsultancyRequests", "updateConsultancyRequest", "submitCreatorExpert", "listCreatorExperts", "authorizeCourseVideoUpload", "uploadCourseVideo", "getCourseVideoUrl", "authorizeMentorUpload", "uploadMentorAttachment", "createExpertReview", "listExpertReviews", "reviewCreatorExpert", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

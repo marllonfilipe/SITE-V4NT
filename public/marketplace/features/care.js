@@ -235,15 +235,16 @@
       const tk = state.adminTicketDetail.ticket || {}, msgs = state.adminTicketDetail.messages || [];
       const backSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`;
       const lockSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+      const sendSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
       const isInt = state.adminReplyMode === "internal";
       main.innerHTML = `<div class="a-pg"><div class="care-desk">
-        <div class="care-desk-chat">
-          <div class="care-desk-head">
-            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0">
+        <section class="zchat-main care-desk-zchat">
+          <div class="zchat-top" style="height:auto;padding:14px 20px;flex-wrap:wrap">
+            <div class="zchat-top-l">
               <button class="p-back" data-care-atab="queue" aria-label="Voltar à fila">${backSvg}</button>
               <div style="min-width:0">
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:#ff7a00;font-size:13px">${esc(tk.protocol || "VC")}</b><span class="tag g">${esc(statusLabel[tk.status] || tk.status || "Em atendimento")}</span><span class="tag ${tk.priority === "high" || tk.priority === "urgent" ? "r" : "m"}">${esc((tk.priority || "normal").toUpperCase())}</span></div>
-                <h2 style="margin:6px 0 0;font-size:20px;letter-spacing:-.02em">${esc(tk.subject || "Atendimento")}</h2>
+                <div class="zchat-title">${esc(tk.subject || "Atendimento")} <span>· ${esc(tk.protocol || "VC")}</span></div>
+                <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap"><span class="tag g">${esc(statusLabel[tk.status] || tk.status || "Em atendimento")}</span><span class="tag ${tk.priority === "high" || tk.priority === "urgent" ? "r" : "m"}">${esc((tk.priority || "normal").toUpperCase())}</span></div>
               </div>
             </div>
             <div class="btns">
@@ -251,24 +252,25 @@
               <button class="btn s sm" data-care-desk-resolve="${esc(tk.id)}">Resolver</button>
             </div>
           </div>
-          <div class="care-desk-log">${msgs.map((m) => {
-            if (m.internal) return `<div class="care-desk-msg internal"><span class="care-desk-av int">${lockSvg}</span><div class="care-desk-note"><div class="care-desk-meta"><b>Nota interna · invisível ao cliente</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
-            const isCust = m.authorRole === "customer", isAi = m.authorRole === "ai";
-            const label = isCust ? (tk.customerName || "Cliente") : isAi ? "Assistente IA" : "Equipe VANT Care";
-            const av = isCust ? (typeof userAvatarHtml === "function" ? userAvatarHtml(15) : "C") : isAi ? (typeof vantIcon === "function" ? vantIcon("mentor-ia", 15) : "IA") : (typeof vantIcon === "function" ? vantIcon("care", 15) : "E");
-            return `<div class="care-desk-msg"><span class="care-desk-av ${isCust ? "cust" : isAi ? "ai" : "team"}">${av}</span><div class="care-desk-b"><div class="care-desk-meta"><b>${esc(label)}</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
-          }).join("") || `<p class="care-muted">Nenhuma mensagem registrada neste chamado.</p>`}</div>
-          <form class="care-desk-form" id="care-desk-form">
-            <div class="cat-chips" style="margin-bottom:10px">
+          <div class="zchat-feed care-desk-log"><div class="zchat-col">${msgs.map((m) => {
+            if (m.internal) return `<div class="zchat-ai-row"><div class="care-desk-av int">${lockSvg}</div><div class="care-desk-note"><div class="care-desk-meta"><b>Nota interna · invisível ao cliente</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
+            if (m.authorRole !== "customer" && m.authorRole !== "ai") return `<div class="zchat-user-bubble"><small style="display:block;font-size:11.5px;color:#9a9a9a;margin-bottom:4px">Equipe VANT Care · ${fmt(m.createdAt)}</small>${esc(m.body)}</div>`;
+            const isAi = m.authorRole === "ai";
+            const label = isAi ? "Assistente IA" : (tk.customerName || "Cliente");
+            const av = isAi ? `<div class="zchat-ai-av grad">${typeof vantIcon === "function" ? vantIcon("mentor-ia", 15) : "IA"}</div>` : `<div class="zchat-ai-av">${typeof userAvatarHtml === "function" ? userAvatarHtml(15) : "C"}</div>`;
+            return `<div class="zchat-ai-row">${av}<div class="zchat-ai-body"><div class="care-desk-meta"><b>${esc(label)}</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
+          }).join("") || `<p class="care-muted">Nenhuma mensagem registrada neste chamado.</p>`}</div></div>
+          <form class="zchat-foot" id="care-desk-form" style="padding:10px 20px 18px"><div class="zchat-col" style="gap:10px">
+            <div class="cat-chips" style="margin:0">
               <button type="button" class="chip" data-care-rmode="reply" aria-pressed="${!isInt}">Responder ao cliente</button>
               <button type="button" class="chip" data-care-rmode="internal" aria-pressed="${isInt}">${lockSvg} Nota interna</button>
             </div>
-            <div class="care-desk-compose ${isInt ? "internal" : ""}">
+            <div class="zchat-box" style="${isInt ? "border-color:#6b3d12;background:#17110a" : ""}">
               <textarea id="care-desk-input" rows="2" maxlength="2000" placeholder="${isInt ? "Escreva uma nota interna (invisível ao cliente)…" : "Escreva a resposta. O cliente verá esta mensagem…"}"></textarea>
-              <button class="btn p sm" type="submit">Enviar</button>
+              <div class="zchat-box-row"><span class="zchat-note" style="margin:0">${isInt ? "Nota interna · visível só para a equipe" : "Resposta enviada diretamente ao chat do aluno"}</span><button class="zchat-send" type="submit" aria-label="Enviar">${sendSvg}</button></div>
             </div>
-          </form>
-        </div>
+          </div></form>
+        </section>
         <aside class="care-desk-side">
           <div class="pn"><span class="tag">CLIENTE</span><div class="care-kv"><span>Nome</span><b>${esc(tk.customerName || user?.name || "Aluno VANT")}</b></div><div class="care-kv"><span>E-mail</span><b>${esc(tk.customerEmail || user?.email || "—")}</b></div><div class="care-kv"><span>Categoria</span><b>${esc(tk.category || "geral")}</b></div></div>
           <div class="pn"><span class="tag">RESUMO DA IA</span><p style="margin:6px 0 0;font-size:13.5px;color:#cfcfcf;line-height:1.55">${esc(tk.description || "Triagem concluída pela IA. Verifique pedido, pagamento e acesso do aluno.")}</p></div>

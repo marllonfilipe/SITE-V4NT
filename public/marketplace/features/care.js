@@ -249,7 +249,7 @@
         const active = item.id === tk.id, high = item.priority === "high" || item.priority === "urgent";
         return `<button class="zchat-inbox-item ${active ? "on" : ""}" data-care-admin-ticket="${esc(item.id)}"><span class="zchat-inbox-av">${high ? "!" : "V"}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(item.protocol || "VC")}</b><small>${esc(statusLabel[item.status] || item.status || "Aberto")}</small></div><span>${esc(item.subject || "Chamado")}</span><small>${esc(item.category || "geral")}</small></div></button>`;
       }).join("") || `<p class="care-muted" style="padding:12px">Sem solicitações na fila.</p>`}</div></aside>`;
-      main.innerHTML = `<div class="a-pg"><div class="care-desk care-desk-3col">${inboxHtml}
+      main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}<div class="care-desk care-desk-3col">${inboxHtml}
         <section class="zchat-main care-desk-zchat">
           <div class="zchat-top" style="height:auto;padding:14px 20px;flex-wrap:wrap">
             <div class="zchat-top-l">
@@ -295,7 +295,7 @@
       </div></div>`;
       return;
     }
-    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0">Central administrativa</h1></div></div>${nav}${body}</div>`;
+    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0">Atendimento</h1></div></div>${nav}${body}</div>`;
   }
 
   async function openAdminTicket(id) {

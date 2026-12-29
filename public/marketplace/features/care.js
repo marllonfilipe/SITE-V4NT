@@ -287,7 +287,7 @@
       </div></div>`;
       return;
     }
-    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><span class="tag">VANT CARE — ATENDIMENTO</span><h1 style="margin:8px 0 4px">Central administrativa</h1><p>Indicadores reais, fila unificada, reembolsos e distribuição de equipe.</p></div></div>${nav}${body}</div>`;
+    main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><h1 style="margin:0 0 4px">Central administrativa</h1><p>Indicadores reais, fila unificada, reembolsos e distribuição de equipe.</p></div></div>${nav}${body}</div>`;
   }
 
   async function openAdminTicket(id) {

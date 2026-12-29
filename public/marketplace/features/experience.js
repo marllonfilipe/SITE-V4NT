@@ -129,7 +129,7 @@ document.addEventListener("click",async e=>{const lf=e.target.closest("[data-lib
  else if(a==="coback"){void window.VantPayments.unmount();render()}
  else if(a==="meth"){ck.m=t.dataset.m;drawPP()}
  else if(a==="copy"){try{navigator.clipboard.writeText(t.previousElementSibling.value)}catch(_){}toast("Código Pix copiado")}
- else if(a==="cp"){if($("#cpi").value.trim().toUpperCase()===COUPON.code){ck.cp=COUPON.pct/100;drawSM();updInst();if(isLiveCheckout())void mountLivePayment()}else toast("Cupom inválido.")}
+ else if(a==="cp"){const code=$("#cpi").value.trim().toUpperCase();if(!code)return toast("Informe um código de cupom.");if(MARKET_LIVE){void dataAdapter.validateCheckoutCoupon({code,courseId:cur?.id,courseTitle:cur?.t}).then(res=>{if(res?.valid){ck.cp=(Number(res.discountPct)||0)/100;drawSM();updInst();if(isLiveCheckout())void mountLivePayment();toast(`Cupom ${res.code} aplicado (${res.discountPct}% off).`)}else toast(res?.reason||"Cupom inválido.")}).catch(()=>toast("Não foi possível validar o cupom."))}else{const found=(typeof couponsList!=="undefined"?couponsList:[]).find(c=>c.active&&c.code.toUpperCase()===code&&(!c.mentoriaId||c.mentoriaId==="all"||String(c.mentoriaId)===String(cur?.id))&&(!c.productName||c.productName==="Todos os produtos"||c.productName===cur?.t));const pct=found?found.pct:(code===COUPON.code?COUPON.pct:0);if(pct>0){ck.cp=pct/100;drawSM();updInst();toast(`Cupom ${code} aplicado (${pct}% off).`)}else toast("Cupom inválido ou não aplicável a este produto.")}}
  else if(a==="rmcp"){ck.cp=0;drawSM();updInst();if(isLiveCheckout())void mountLivePayment()}
  else if(a==="pay")doPay();
  else if(a==="done"){render();player(ck.id)}

@@ -86,5 +86,24 @@ export function createAdminOps({ db, FieldValue, HttpsError, requireAdmin, audit
     return { ticketId, ...patch };
   }
 
-  return { listMentorRequests, updateMentorRequest, listMentorMessages, replyMentorMessage, updateTicket };
+  async function grantCourseAccess(request) {
+    const { uid: actor } = await requireAdmin(request);
+    const ticketId = String(request.data?.ticketId || ""), courseId = String(request.data?.courseId || "");
+    if (!safeId(ticketId) || !/^[0-9]{1,6}$/.test(courseId)) throw new HttpsError("invalid-argument", "Dados inválidos para liberar acesso.");
+    const ticketSnap = await db.doc(`supportTickets/${ticketId}`).get();
+    if (!ticketSnap.exists) throw new HttpsError("not-found", "Chamado não encontrado.");
+    const targetUid = String(ticketSnap.data()?.uid || "");
+    if (!safeId(targetUid)) throw new HttpsError("failed-precondition", "Chamado sem aluno vinculado.");
+    const batch = db.batch();
+    batch.set(db.doc(`users/${targetUid}/enrollments/${courseId}`), {
+      courseId, status: "active", source: "vant_care_manual", grantedBy: actor, ticketId,
+      grantedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    batch.set(db.doc(`supportTickets/${ticketId}`), { status: "resolved", resolvedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await batch.commit();
+    await audit.record({ actorUid: actor, actorRole: "admin", action: "admin.support.access_granted", resource: `users/${targetUid}/enrollments/${courseId}`, result: "success", metadata: { ticketId, courseId } });
+    return { granted: true, uid: targetUid, courseId: Number(courseId) };
+  }
+
+  return { listMentorRequests, updateMentorRequest, listMentorMessages, replyMentorMessage, updateTicket, grantCourseAccess };
 }

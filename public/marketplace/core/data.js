@@ -265,6 +265,16 @@
       async loadSharedState() {
         return safeJson(localStorage.getItem(key("shared")), null);
       },
+      async loadPublicCatalog() { return null; },
+      async validateCheckoutCoupon() { return null; },
+      async chatAiTutor() { return null; },
+      async grantCourseAccessAdmin() { return { granted: true }; },
+      async createConsultancyRequest() { throw new Error("Consultoria requer ambiente Firebase."); },
+      async listConsultancyRequests() { return []; },
+      async updateConsultancyRequest() { throw new Error("Consultoria requer ambiente Firebase."); },
+      async submitCreatorExpert() { throw new Error("Portal do Criador requer ambiente Firebase."); },
+      async listCreatorExperts() { return []; },
+      async reviewCreatorExpert() { throw new Error("Revisão requer ambiente Firebase."); },
       async loadSubscriptionPlans() {
         return safeJson(localStorage.getItem(key("shared")), null)?.subscriptionPlans || null;
       },
@@ -279,7 +289,7 @@
       const factory = window.VantMarketplaceFirebase?.createAdapter;
       if (typeof factory === "function") {
         const adapter = factory(config.firebase || {}, config);
-        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "listMentorRequestsAdmin", "updateMentorRequestAdmin", "listMentorMessagesAdmin", "replyMentorMessageAdmin", "updateSupportTicketAdmin", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadSubscriptionPlans", "saveSharedState"]) {
+        for (const method of ["signUp", "signIn", "signInWithGoogle", "sendPasswordReset", "restoreSession", "processPayment", "processSubscription", "cancelSubscription", "loadMentorWorkspace", "createMentorMessage", "createMentorRequest", "listMentorRequestsAdmin", "updateMentorRequestAdmin", "listMentorMessagesAdmin", "replyMentorMessageAdmin", "updateSupportTicketAdmin", "createSupportTicket", "listSupportTickets", "getSupportTicket", "addSupportMessage", "requestHumanHandoff", "careAgentMessage", "getCustomerOrders", "getCustomerSubscriptions", "getPaymentStatus", "getProductAccess", "createRefundRequest", "listRefundRequests", "authorizeSupportUpload", "uploadSupportAttachment", "loadAdminSupportQueue", "decideRefundRequest", "executeRefundRequest", "loadMiniExperts", "loadExpertWorkspace", "chatMiniExpert", "saveMiniExpertProgress", "loadAdminMiniExperts", "saveMiniExpertDraft", "addExpertTrainingMessage", "publishMiniExpert", "restoreMiniExpertVersion", "previewMiniExpert", "uploadMiniExpertMaterial", "signOut", "getCurrentUser", "loadUserState", "saveUserState", "loadSharedState", "loadPublicCatalog", "validateCheckoutCoupon", "chatAiTutor", "grantCourseAccessAdmin", "createConsultancyRequest", "listConsultancyRequests", "updateConsultancyRequest", "submitCreatorExpert", "listCreatorExperts", "reviewCreatorExpert", "loadSubscriptionPlans", "saveSharedState"]) {
           if (typeof adapter?.[method] !== "function") {
             console.error("Configuração de dados incompleta:", method);
             throw new Error("Não foi possível iniciar o Marketplace.");

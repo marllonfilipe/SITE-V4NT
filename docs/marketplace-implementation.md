@@ -128,3 +128,9 @@ Callables exclusivas de administrador (`requireAdmin`, App Check, auditoria) em 
 | `updateSupportTicketAdmin` | Atendimento: assumir, resolver, fechar chat, status e responsável |
 
 `saveMarketplaceAdminState` passou a persistir também `couponsList` (lista de cupons) e `bumpsList` (adicionais). No modo local o painel continua funcionando com o armazenamento do navegador.
+
+## Sincronização Admin → Aluno, Provedor de IA Externo e Backend Complementar
+
+- **Sincronização automática (`functions/domains/catalog-sync.js`):** ao salvar via `saveMarketplaceAdminState`, o backend espelha `catalog/*`, `subscriptionPlans/*`, `coupons/*` e `products/order-bump`. O aluno carrega `catalog/*` e `products/order-bump` via `loadPublicCatalog()` e valida cupons pelo callable `validateCheckoutCoupon`.
+- **Provedor de IA externo (`functions/domains/ai-provider.js`):** `chatAiTutor` (Mentor IA), `chatMiniExpert` e `previewMiniExpert` aceitam provedor externo HTTPS configurado via Firebase Secret Manager (`VANT_AI_PROVIDER_URL` e `VANT_AI_PROVIDER_TOKEN`, além de `VANT_CARE_AI_URL` / `VANT_CARE_AI_TOKEN` no VANT Care). Payload enviado: `{ channel, system, messages, context }`. Resposta aceita: `{ text | reply | output | choices[0].message.content, sources?, model? }`. Sem URL configurada, cai automaticamente no fallback interno.
+- **Consultoria, Portal do Criador e Liberação Manual:** callables `createConsultancyRequest`, `listConsultancyRequests`, `updateConsultancyRequest`, `submitCreatorExpert`, `listCreatorExperts`, `reviewCreatorExpert` e `grantCourseAccessAdmin`.

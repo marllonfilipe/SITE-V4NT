@@ -10,6 +10,9 @@ import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { createAutomationRunner } from "./domains/automations.js";
 import { createSecurityService } from "./domains/security.js";
 import { createAdminOps } from "./domains/admin-ops.js";
+import { callExternalAiProvider } from "./domains/ai-provider.js";
+import { couponAppliesToCourse, normalizeCouponCode, syncAdminStateToCollections } from "./domains/catalog-sync.js";
+import { createCreatorConsultancyService } from "./domains/creator-consultancy.js";
 import { cleanText, nowDate, validId, validUid } from "./domains/validation.js";
 import { checkoutAttemptDecision, checkoutFingerprint, paymentTransition, safeCheckoutResult, validAttemptId, validProviderPayment } from "./domains/payments.js";
 import { inspectUpload, quarantineContract } from "./domains/storage.js";
@@ -29,6 +32,8 @@ const malwareScannerUrl = defineSecret("MALWARE_SCANNER_URL");
 const malwareScannerToken = defineSecret("MALWARE_SCANNER_TOKEN");
 const careAiUrl = defineSecret("VANT_CARE_AI_URL");
 const careAiToken = defineSecret("VANT_CARE_AI_TOKEN");
+const aiProviderUrl = defineSecret("VANT_AI_PROVIDER_URL");
+const aiProviderToken = defineSecret("VANT_AI_PROVIDER_TOKEN");
 const appBaseUrl = defineString("APP_BASE_URL", { default: "https://example.invalid" });
 const webhookUrl = defineString("MERCADO_PAGO_WEBHOOK_URL", { default: "https://example.invalid/webhook" });
 const emailFrom = defineString("EMAIL_FROM", { default: "VANT Academy <academy@example.invalid>" });
@@ -45,6 +50,7 @@ const runAutomationQueue = createAutomationRunner({
 const security = createSecurityService({ db, auth: getAuth(), HttpsError, Timestamp, adminReauthSeconds: ADMIN_REAUTH_SECONDS });
 const { requireAuth, verifyRequestSession, requireAdmin, enforceOperationRate, hasCourseAccess } = security;
 const adminOps = createAdminOps({ db, FieldValue, HttpsError, requireAdmin, audit });
+const creatorConsultancy = createCreatorConsultancyService({ db, FieldValue, HttpsError, requireAuth, requireAdmin, enforceOperationRate, audit });
 const support = createSupportService({ db, FieldValue, HttpsError, requireAuth, requireAdmin, enforceOperationRate, audit, mercadoPagoAccessToken, careAiUrl, careAiToken });
 
 export const validateMarketplaceSession = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
@@ -291,7 +297,7 @@ async function pricing(courseId, couponCode, includeBump) {
   if (normalizedCoupon) {
     const couponSnapshot = await db.doc(`coupons/${normalizedCoupon}`).get();
     const coupon = couponSnapshot.data();
-    if (couponSnapshot.exists && coupon.active === true && (!coupon.expiresAt || coupon.expiresAt.toMillis() > Date.now())) {
+    if (couponSnapshot.exists && couponAppliesToCourse(coupon, courseId, course.title || "")) {
       discountPct = Math.max(0, Math.min(100, Number(coupon.discountPct) || 0));
     }
   }
@@ -871,8 +877,9 @@ function validateSharedAdminState(raw) {
 export const saveMarketplaceAdminState = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = await requireAdmin(request), state = validateSharedAdminState(request.data?.state);
   await db.doc("marketplaceAdmin/shared").set({ ...state, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid }, { merge: false });
-  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.marketplace_state.updated", resource: "marketplaceAdmin/shared", result: "success", metadata: { keys: Object.keys(state) } });
-  return { saved: true };
+  const synced = await syncAdminStateToCollections({ db, FieldValue, state, actorUid: uid });
+  await audit.record({ actorUid: uid, actorRole: "admin", action: "admin.marketplace_state.updated", resource: "marketplaceAdmin/shared", result: "success", metadata: { keys: Object.keys(state), synced } });
+  return { saved: true, synced };
 });
 
 export const saveMiniExpertDraftAdmin = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
@@ -951,16 +958,28 @@ export const restoreMiniExpertVersion = onCall({ region: REGION, enforceAppCheck
   return { expertId, restoredFrom: versionId, status: "draft" };
 });
 
-export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [aiProviderUrl, aiProviderToken] }, async (request) => {
   await requireAdmin(request); const expertId = String(request.data?.expertId || "");
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");
   const draftSnapshot = await db.doc(`miniExperts/${expertId}/private/draft`).get();
   if (!draftSnapshot.exists) throw new HttpsError("not-found", "Rascunho não encontrado.");
   const draft = validateExpertDraft(draftSnapshot.data()), course = await db.doc(`catalog/${draft.courseId}`).get();
-  return expertAnswer(request.data?.message, draft, course.data());
+  const fallback = expertAnswer(request.data?.message, draft, course.data());
+  if (!fallback.blocked) {
+    try {
+      const ext = await callExternalAiProvider({
+        endpoint: aiProviderUrl.value(), token: aiProviderToken.value(), channel: "mini_expert_preview",
+        system: draft.systemPrompt || `Você é ${draft.name}, especialista em ${draft.specialty || "negócios"}.`,
+        messages: [{ role: "user", content: cleanText(request.data?.message, 1200) }],
+        context: { expertId, name: draft.name, courseTitle: course.data()?.title || "", sources: fallback.sources },
+      });
+      if (ext.usedExternal && ext.text) return { ...fallback, text: ext.text, sources: ext.sources.length ? ext.sources : fallback.sources, provider: "external" };
+    } catch {}
+  }
+  return fallback;
 });
 
-export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [aiProviderUrl, aiProviderToken] }, async (request) => {
   const { uid } = requireAuth(request), expertId = String(request.data?.expertId || ""), message = cleanText(request.data?.message, 1200);
   if (!validId(expertId) || !message) throw new HttpsError("invalid-argument", "Mensagem inválida.");
   await enforceOperationRate(uid, "expert-message", 20, 60000);
@@ -971,7 +990,20 @@ export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, co
   const [versionSnapshot, courseSnapshot] = await Promise.all([db.doc(`miniExperts/${expertId}/versions/${expert.publishedVersionId}`).get(), db.doc(`catalog/${expert.courseId}`).get()]);
   if (!versionSnapshot.exists) throw new HttpsError("failed-precondition", "Versão publicada indisponível.");
   await consumeExpertBudget(uid, expertId, message.length);
-  const answer = expertAnswer(message, versionSnapshot.data(), courseSnapshot.data()), outputChars = answer.text.length;
+  let answer = expertAnswer(message, versionSnapshot.data(), courseSnapshot.data());
+  if (!answer.blocked) {
+    try {
+      const version = versionSnapshot.data() || {};
+      const ext = await callExternalAiProvider({
+        endpoint: aiProviderUrl.value(), token: aiProviderToken.value(), channel: "mini_expert",
+        system: version.systemPrompt || `Você é ${expert.name || "Mini Expert"}, especialista da VANT.`,
+        messages: [{ role: "user", content: message }],
+        context: { expertId, courseId: expert.courseId, courseTitle: courseSnapshot.data()?.title || "", sources: answer.sources },
+      });
+      if (ext.usedExternal && ext.text) answer = { ...answer, text: ext.text, sources: ext.sources.length ? ext.sources : answer.sources };
+    } catch {}
+  }
+  const outputChars = answer.text.length;
   await logExpertEvent(uid, expertId, answer.blocked ? "blocked" : "answered", answer.reason || "", message.length, outputChars);
   const batch = db.batch(), userMessageId = crypto.randomUUID(), assistantMessageId = crypto.randomUUID();
   batch.set(db.doc(`users/${uid}/expertConversations/${userMessageId}`), { expertId, role: "user", text: message, blocked: answer.blocked === true, createdAt: FieldValue.serverTimestamp() });
@@ -1007,3 +1039,49 @@ export const updateMentorRequestAdmin = adminCallable(adminOps.updateMentorReque
 export const listMentorMessagesAdmin = adminCallable(adminOps.listMentorMessages);
 export const replyMentorMessageAdmin = adminCallable(adminOps.replyMentorMessage);
 export const updateSupportTicketAdmin = adminCallable(adminOps.updateTicket);
+
+export const validateCheckoutCoupon = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request);
+  await enforceOperationRate(uid, "coupon-check", 25, 60 * 60 * 1000);
+  const code = normalizeCouponCode(request.data?.code), courseId = cleanText(request.data?.courseId, 40), courseTitle = cleanText(request.data?.courseTitle, 160);
+  if (!code) return { valid: false, reason: "Informe um código de cupom." };
+  const snap = await db.doc(`coupons/${code}`).get();
+  if (!snap.exists) return { valid: false, reason: "Cupom não encontrado." };
+  const coupon = snap.data();
+  if (!couponAppliesToCourse(coupon, courseId, courseTitle)) return { valid: false, reason: "Cupom inativo ou não aplicável a este produto." };
+  return { valid: true, code, discountPct: Math.max(0, Math.min(90, Number(coupon.discountPct) || 0)) };
+});
+
+export const chatAiTutor = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true, secrets: [aiProviderUrl, aiProviderToken] }, async (request) => {
+  const { uid } = requireAuth(request);
+  const message = cleanText(request.data?.message, 1200), courseId = cleanText(request.data?.courseId, 40), lessonTitle = cleanText(request.data?.lessonTitle, 180);
+  const history = Array.isArray(request.data?.history) ? request.data.history.slice(-10) : [];
+  if (!message) throw new HttpsError("invalid-argument", "Escreva uma dúvida para o Mentor IA.");
+  await enforceOperationRate(uid, "ai-tutor", 30, 60 * 60 * 1000);
+  const [subSnap, courseSnap] = await Promise.all([db.doc(`users/${uid}/subscriptions/current`).get(), courseId && validId(courseId) ? db.doc(`catalog/${courseId}`).get() : Promise.resolve(null)]);
+  const planId = String(subSnap.data()?.planId || ""), activeSub = subSnap.exists && subSnap.data()?.status === "active";
+  if (!activeSub || !["professional", "corporate", "elite"].includes(planId)) throw new HttpsError("permission-denied", "O Mentor IA exige assinatura Professional, Corporate ou Elite ativa.");
+  const course = courseSnap?.exists ? courseSnap.data() : null;
+  const courseTitle = cleanText(course?.title || request.data?.courseTitle || "VANT Academy", 160);
+  try {
+    const ext = await callExternalAiProvider({
+      endpoint: aiProviderUrl.value(), token: aiProviderToken.value(), channel: "mentor_ia",
+      system: `Você é o Mentor IA da VANT Academy. Responda em português do Brasil de forma prática e objetiva sobre a mentoria "${courseTitle}"${lessonTitle ? ` (aula: "${lessonTitle}")` : ""}.`,
+      messages: [...history.map((m) => ({ role: m?.role === "assistant" ? "assistant" : "user", content: cleanText(m?.text || m?.content, 1200) })), { role: "user", content: message }],
+      context: { uid, planId, courseId, courseTitle, lessonTitle },
+    });
+    if (ext.usedExternal && ext.text) return { text: ext.text, provider: "external", model: ext.model || "" };
+  } catch {}
+  return {
+    text: `Sobre "${courseTitle}"${lessonTitle ? ` (${lessonTitle})` : ""}: aplique o método em 3 passos práticos — 1) defina o objetivo semanal mensurável; 2) execute o roteiro da aula com 1 caso real hoje; 3) registre os gargalos para ajustar no próximo ciclo. (Provedor externo de IA pronto para ativação via VANT_AI_PROVIDER_URL.)`,
+    provider: "fallback",
+  };
+});
+
+export const grantCourseAccessAdmin = adminCallable(adminOps.grantCourseAccess);
+export const createConsultancyRequest = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.createConsultancyRequest);
+export const listConsultancyRequests = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.listConsultancyRequests);
+export const updateConsultancyRequest = adminCallable(creatorConsultancy.updateConsultancyRequest);
+export const submitCreatorExpert = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.submitCreatorExpert);
+export const listCreatorExperts = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, creatorConsultancy.listCreatorExperts);
+export const reviewCreatorExpert = adminCallable(creatorConsultancy.reviewCreatorExpert);

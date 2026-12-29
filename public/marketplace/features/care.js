@@ -51,8 +51,8 @@
     ] };
     store.tickets.unshift(ticket); saveLocalStore(store); return ticket;
   }
-  async function apiSendMessage(ticketId, body, internal = false) {
-    if (!localMode()) return internal ? dataAdapter.addSupportMessage({ ticketId, body, internal }) : dataAdapter.careAgentMessage({ ticketId, message: body });
+  async function apiSendMessage(ticketId, body, internal = false, asAgent = false) {
+    if (!localMode()) return (internal || asAgent) ? dataAdapter.addSupportMessage({ ticketId, body, internal }) : dataAdapter.careAgentMessage({ ticketId, message: body });
     const store = loadLocalStore(), t = store.tickets.find((x) => x.id === ticketId); if (!t) return;
     t.messages.push({ id: "m_" + Date.now().toString(36), authorRole: internal ? "internal" : "customer", body, internal, createdAt: new Date().toISOString() });
     if (!internal) { t.status = "ai"; t.messages.push({ id: "ai_" + Date.now().toString(36), authorRole: "ai", body: "Verifiquei sua conta e registrei o contexto no protocolo " + t.protocol + ". Se preferir, solicite atendimento humano sem repetir o assunto.", internal: false, createdAt: new Date().toISOString() }); }
@@ -371,7 +371,7 @@
     else if (t.dataset.careDeskClose) { void patchTicket(t.dataset.careDeskClose, { status: "closed" }).then(() => { state.adminTicketDetail = null; state.adminTicketId = ""; toast("Chat encerrado. Consulte em Chats anteriores."); return renderAdmin(); }).catch(() => {}); }
     else if (t.dataset.careHview) { void apiGetTicket(t.dataset.careHview).then((d) => { state.historyDetail = d; return renderAdmin(); }); }
     else if (t.hasAttribute("data-care-hclose")) { if (event.target.closest(".modal") && !event.target.closest(".x")) return; state.historyDetail = null; void renderAdmin(); }
-    else if (t.dataset.careDeskGrant) { if (typeof M !== "undefined" && M[0]) own.add(M[0].id); void patchTicket(t.dataset.careDeskGrant, { status: "resolved" }).catch(() => {}); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); }
+    else if (t.dataset.careDeskGrant) { const cid = (typeof M !== "undefined" && M[0]) ? M[0].id : 1; if (localMode()) { own.add(cid); void patchTicket(t.dataset.careDeskGrant, { status: "resolved" }).catch(() => {}); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true, true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); } else { void dataAdapter.grantCourseAccessAdmin({ ticketId: t.dataset.careDeskGrant, courseId: cid }).then(() => apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true, true)).then(() => { toast("Acesso liberado no Firestore e registrado em nota interna."); return openAdminTicket(t.dataset.careDeskGrant); }).catch((e) => toast(e?.message || "Não foi possível liberar o acesso.")); } }
     else if (t.hasAttribute("data-care-export")) exportQueueCsv();
     else if (t.hasAttribute("data-care-internal-new")) {
       const adm = document.querySelector("#adm"); if (!adm) return;
@@ -401,7 +401,7 @@
     else if (event.target.id === "care-desk-status" && state.adminTicketId) { void patchTicket(state.adminTicketId, { status: event.target.value }).then(() => { toast("Status atualizado."); return openAdminTicket(state.adminTicketId); }).catch(() => {}); }
     else if (event.target.id === "care-desk-assignee" && state.adminTicketId) { void patchTicket(state.adminTicketId, { assignedTo: event.target.value }).then(() => { toast("Responsável atualizado."); return openAdminTicket(state.adminTicketId); }).catch(() => {}); }
     else if (event.target.id === "care-desk-file") {
-      const picked = [...(event.target.files || [])].map((f) => ({ name: f.name, size: f.size }));
+      const picked = [...(event.target.files || [])].map((f) => ({ name: f.name, size: f.size, file: f }));
       if (picked.length) { state.adminFiles = [...(state.adminFiles || []), ...picked]; void renderAdmin(); toast(`${picked.length} arquivo(s) anexado(s).`); }
     }
   });
@@ -419,7 +419,14 @@
       const attNote = files.length ? `${rawBody ? "\n" : ""}[Anexos: ${files.map((f) => f.name).join(", ")}]` : "";
       const body = `${rawBody}${attNote}`;
       state.adminFiles = [];
-      try { await apiSendMessage(state.adminTicketId, body, state.adminReplyMode === "internal"); await openAdminTicket(state.adminTicketId); toast(state.adminReplyMode === "internal" ? "Nota interna adicionada." : "Resposta enviada ao aluno."); } catch (err) { toast(err?.message || "Não foi possível enviar."); }
+      try {
+        if (!localMode() && files.length) {
+          for (const item of files) { if (item.file) await dataAdapter.uploadSupportAttachment(state.adminTicketId, item.file); }
+        }
+        await apiSendMessage(state.adminTicketId, body, state.adminReplyMode === "internal", true);
+        await openAdminTicket(state.adminTicketId);
+        toast(state.adminReplyMode === "internal" ? "Nota interna adicionada." : "Resposta enviada ao aluno.");
+      } catch (err) { toast(err?.message || "Não foi possível enviar."); }
       return;
     }
     if (event.target.id === "care-message-form") {

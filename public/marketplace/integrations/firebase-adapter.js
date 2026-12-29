@@ -431,6 +431,78 @@
         const snapshot = await firestoreSdk.getDoc(firestoreSdk.doc(db, "marketplaceAdmin", "shared"));
         return snapshot.exists() ? snapshot.data() : null;
       },
+      async loadPublicCatalog() {
+        const { db, firestoreSdk } = await services();
+        const [catalogSnap, bumpSnap] = await Promise.all([
+          firestoreSdk.getDocs(firestoreSdk.collection(db, "catalog")),
+          firestoreSdk.getDoc(firestoreSdk.doc(db, "products", "order-bump")).catch(() => null),
+        ]);
+        const catalog = catalogSnap.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.published === true);
+        const bump = bumpSnap && bumpSnap.exists() && bumpSnap.data()?.active === true ? bumpSnap.data() : null;
+        return { catalog, bump };
+      },
+      async validateCheckoutCoupon(input) {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "validateCheckoutCoupon")({
+          code: cleanText(input?.code, 40),
+          courseId: cleanText(input?.courseId, 40),
+          courseTitle: cleanText(input?.courseTitle, 160),
+        });
+        return result.data;
+      },
+      async chatAiTutor(input) {
+        const { functions, functionsSdk } = await services();
+        const result = await functionsSdk.httpsCallable(functions, "chatAiTutor")({
+          message: cleanText(input?.message, 1200),
+          courseId: cleanText(input?.courseId, 40),
+          courseTitle: cleanText(input?.courseTitle, 160),
+          lessonTitle: cleanText(input?.lessonTitle, 180),
+          history: Array.isArray(input?.history) ? input.history.slice(-10) : [],
+        });
+        return result.data;
+      },
+      async grantCourseAccessAdmin(input) {
+        await ensureAdminSession();
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "grantCourseAccessAdmin")({ ticketId: cleanText(input.ticketId, 80), courseId: String(input.courseId) })).data;
+      },
+      async createConsultancyRequest(input) {
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "createConsultancyRequest")({
+          expertId: cleanText(input?.expertId, 80), expertName: cleanText(input?.expertName, 140),
+          scenario: cleanText(input?.scenario, 2000), goal: cleanText(input?.goal, 400), budget: cleanText(input?.budget, 80),
+        })).data;
+      },
+      async listConsultancyRequests() {
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "listConsultancyRequests")({})).data || [];
+      },
+      async updateConsultancyRequest(input) {
+        await ensureAdminSession();
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "updateConsultancyRequest")({
+          requestId: cleanText(input?.requestId, 128), status: cleanText(input?.status, 40), proposal: cleanText(input?.proposal, 2000),
+        })).data;
+      },
+      async submitCreatorExpert(input) {
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "submitCreatorExpert")({
+          name: cleanText(input?.name, 120), headline: cleanText(input?.headline, 240), category: cleanText(input?.category, 80),
+          instructions: cleanText(input?.instructions, 3000), courseId: cleanText(input?.courseId, 40),
+          monthlyPrice: Number(input?.monthlyPrice) || 0, oneTimePrice: Number(input?.oneTimePrice) || 0,
+        })).data;
+      },
+      async listCreatorExperts() {
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "listCreatorExperts")({})).data || [];
+      },
+      async reviewCreatorExpert(input) {
+        await ensureAdminSession();
+        const { functions, functionsSdk } = await services();
+        return (await functionsSdk.httpsCallable(functions, "reviewCreatorExpert")({
+          submissionId: cleanText(input?.submissionId, 128), status: cleanText(input?.status, 30), note: cleanText(input?.note, 1000),
+        })).data;
+      },
       async loadSubscriptionPlans() {
         const { db, firestoreSdk } = await services();
         const snapshot = await firestoreSdk.getDocs(firestoreSdk.collection(db, "subscriptionPlans"));

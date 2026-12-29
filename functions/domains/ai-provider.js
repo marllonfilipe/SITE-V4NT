@@ -1,5 +1,5 @@
 // Adaptador agnóstico de provedor de IA externo para Mentor IA, Mini Experts e VANT Care.
-const clean = (value, max) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+const clean = (value, max) => String(value ?? "").replace(/[^\P{Cc}\n\t]/gu, " ").trim().slice(0, max);
 
 export function extractExternalAiText(payload, maxChars = 4000) {
   if (!payload || typeof payload !== "object") return "";

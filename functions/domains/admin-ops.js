@@ -2,7 +2,7 @@
 export const MENTOR_REQUEST_STATUSES = ["requested", "confirmed", "completed", "cancelled"];
 export const TICKET_STATUSES = ["open", "ai", "human", "waiting_customer", "financial_review", "resolving", "resolved", "closed"];
 
-const text = (value, max) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+const text = (value, max) => String(value ?? "").replace(/[^\P{Cc}\n\t]/gu, " ").trim().slice(0, max);
 const safeId = (value) => /^[A-Za-z0-9_-]{1,128}$/.test(String(value || ""));
 
 export function validateMentorRequestPatch(data = {}) {

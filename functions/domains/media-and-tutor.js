@@ -70,7 +70,7 @@ export function createMediaAndTutorService({
         context: { uid, planId, courseId, courseTitle, lessonTitle },
       });
       if (ext.usedExternal && ext.text) return { text: ext.text, provider: "external", model: ext.model || "" };
-    } catch {}
+    } catch { /* fallback */ }
     return {
       text: `Sobre "${courseTitle}"${lessonTitle ? ` (${lessonTitle})` : ""}: aplique o método em 3 passos práticos — 1) defina o objetivo semanal mensurável; 2) execute o roteiro da aula com 1 caso real hoje; 3) registre os gargalos para ajustar no próximo ciclo. (Provedor externo de IA pronto para ativação via VANT_AI_PROVIDER_URL.)`,
       provider: "fallback",

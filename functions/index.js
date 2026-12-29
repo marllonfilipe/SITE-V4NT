@@ -998,7 +998,7 @@ export const previewMiniExpert = onCall({ region: REGION, enforceAppCheck: true,
         context: { expertId, name: draft.name, courseTitle: course.data()?.title || "", sources: fallback.sources },
       });
       if (ext.usedExternal && ext.text) return { ...fallback, text: ext.text, sources: ext.sources.length ? ext.sources : fallback.sources, provider: "external" };
-    } catch {}
+    } catch { /* fallback */ }
   }
   return fallback;
 });
@@ -1030,7 +1030,7 @@ export const chatMiniExpert = onCall({ region: REGION, enforceAppCheck: true, co
         context: { expertId, courseId: expert.courseId, courseTitle: courseSnapshot.data()?.title || "", sources: answer.sources },
       });
       if (ext.usedExternal && ext.text) answer = { ...answer, text: ext.text, sources: ext.sources.length ? ext.sources : answer.sources };
-    } catch {}
+    } catch { /* fallback */ }
   }
   const outputChars = answer.text.length;
   await logExpertEvent(uid, expertId, answer.blocked ? "blocked" : "answered", answer.reason || "", message.length, outputChars);

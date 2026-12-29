@@ -1,5 +1,5 @@
 // Backend de Consultoria Complementar (Mini Experts) e Portal do Criador (submissão e revisão pelo admin).
-const clean = (value, max) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+const clean = (value, max) => String(value ?? "").replace(/[^\P{Cc}\n\t]/gu, " ").trim().slice(0, max);
 const safeId = (value) => /^[A-Za-z0-9_-]{1,128}$/.test(String(value || ""));
 const iso = (value) => value?.toDate?.()?.toISOString?.() || "";
 

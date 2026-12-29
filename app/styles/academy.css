@@ -21,7 +21,7 @@
 }
 
 .site-header[data-showing-academy="true"] ~ .institutional-content,
-.institutional-content:has(~ .academy-page-embedded:has(:target)) {
+.institutional-content:has(~ .academy-page-embedded :target) {
   display: none;
 }
 

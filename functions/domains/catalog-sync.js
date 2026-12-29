@@ -1,5 +1,5 @@
 // Espelha alterações do admin (marketplaceAdmin/shared) nas coleções públicas usadas pelo aluno e pelo checkout.
-const clean = (value, max) => String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+const clean = (value, max) => String(value ?? "").replace(/[^\P{Cc}\n\t]/gu, " ").trim().slice(0, max);
 const safeId = (value) => /^[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
 const cents = (value) => Math.max(0, Math.round((Number(value) || 0) * 100));
 

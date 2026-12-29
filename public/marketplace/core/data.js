@@ -131,7 +131,7 @@
         };
       },
       async processMiniExpertSubscription({ planId }) {
-        const plan = (typeof MINI_EXPERT_PLANS !== "undefined" ? MINI_EXPERT_PLANS : []).find((p) => p.id === planId);
+        const plan = (Array.isArray(globalThis.MINI_EXPERT_PLANS) ? globalThis.MINI_EXPERT_PLANS : []).find((p) => p.id === planId);
         if (!plan) throw new Error("Plano de Mini Experts inválido.");
         return {
           subscriptionId: `local_mini_${Date.now().toString(36)}`,

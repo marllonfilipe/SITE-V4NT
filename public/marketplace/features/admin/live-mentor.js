@@ -1,4 +1,4 @@
-/* eslint-disable no-undef, @typescript-eslint/no-unused-vars, no-empty */
+/* eslint-disable no-undef, @typescript-eslint/no-unused-vars */
 /* ===== Admin: Mentor ao Vivo (Chat + Agendamentos) ===== */
 let liveReplyFiles=[];
 function liveStudentName(course,idx=0){const t=course?.t||"",found=ST.find(s=>(s.courses||[]).includes(t));return found?.n||ST[idx%ST.length]?.n||"Ana Paula Ribeiro"}

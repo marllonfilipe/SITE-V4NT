@@ -237,7 +237,11 @@
       const lockSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
       const sendSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
       const isInt = state.adminReplyMode === "internal";
-      main.innerHTML = `<div class="a-pg"><div class="care-desk">
+      const inboxHtml = `<aside class="zchat-inbox" aria-label="Solicitações de atendimento"><div class="zchat-inbox-head"><b>Solicitações (${state.adminQueue.length})</b><button class="btn s sm" data-care-atab="queue">Fila</button></div><div class="zchat-inbox-list">${state.adminQueue.map((item) => {
+        const active = item.id === tk.id, high = item.priority === "high" || item.priority === "urgent";
+        return `<button class="zchat-inbox-item ${active ? "on" : ""}" data-care-admin-ticket="${esc(item.id)}"><span class="zchat-inbox-av">${high ? "!" : "V"}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(item.protocol || "VC")}</b><small>${esc(statusLabel[item.status] || item.status || "Aberto")}</small></div><span>${esc(item.subject || "Chamado")}</span><small>${esc(item.category || "geral")}</small></div></button>`;
+      }).join("") || `<p class="care-muted" style="padding:12px">Sem solicitações na fila.</p>`}</div></aside>`;
+      main.innerHTML = `<div class="a-pg"><div class="care-desk care-desk-3col">${inboxHtml}
         <section class="zchat-main care-desk-zchat">
           <div class="zchat-top" style="height:auto;padding:14px 20px;flex-wrap:wrap">
             <div class="zchat-top-l">

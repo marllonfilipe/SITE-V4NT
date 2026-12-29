@@ -14,6 +14,8 @@ const marketplaceModules = [
   "marketplace/core/shell.js",
   "marketplace/features/experts.js",
   "marketplace/features/admin.js",
+  "marketplace/features/admin/video-player.js",
+  "marketplace/features/admin/live-mentor.js",
 ];
 const browserModules = [
   "marketplace/config/runtime-config.js",

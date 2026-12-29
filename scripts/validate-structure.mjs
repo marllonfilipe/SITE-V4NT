@@ -19,6 +19,8 @@ const marketplaceScripts = [
   "/marketplace/core/shell.js",
   "/marketplace/features/experts.js",
   "/marketplace/features/admin.js",
+  "/marketplace/features/admin/video-player.js",
+  "/marketplace/features/admin/live-mentor.js",
   "/marketplace/features/care.js",
 ];
 

@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { BrowserTitle } from "./components/BrowserTitle";
 import { InitialScrollGuard } from "./components/InitialScrollGuard";
-import "./globals.css";
-import "./responsive.css";
-import "./cases.css";
-import "./testimonials.css";
-import "./diagnostic.css";
-import "./linkedin.css";
-import "./ui-polish.css";
-import "./ai.css";
-import "./platform.css";
-import "./academy.css";
+import "./styles/globals.css";
+import "./styles/responsive.css";
+import "./styles/cases.css";
+import "./styles/testimonials.css";
+import "./styles/diagnostic.css";
+import "./styles/linkedin.css";
+import "./styles/ui-polish.css";
+import "./styles/ai.css";
+import "./styles/platform.css";
+import "./styles/academy.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 

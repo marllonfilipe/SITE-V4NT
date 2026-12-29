@@ -68,44 +68,8 @@ async function dl(mid,f){const m=fm(mid),a=m&&m.F.find(x=>x.id==f);if(!a)return;
  if(ds){try{await ds.save({filename:nm,data});toast("Arquivo salvo: "+nm)}catch(e){if(!e||e.code!=="declined")toast("Não foi possível baixar este arquivo.")}return}
  const h=URL.createObjectURL(data),l=document.createElement("a");l.href=h;l.download=nm;document.body.appendChild(l);l.click();l.remove();toast("Download iniciado: "+nm)}
 function pickFile(cb){const i=document.createElement("input");i.type="file";i.accept=".pdf,.docx";i.onchange=()=>{const f=i.files[0];if(!f)return;if(f.size>8e6)return toast("Arquivo acima de 8 MB.");const r=new FileReader();r.onload=()=>cb({fn:f.name,d:r.result,sz:f.size,t:/\.pdf$/i.test(f.name)?"pdf":"doc"});r.readAsDataURL(f)};i.click()}
-function pickVideo(cb,courseId=0,scope="protected"){const i=document.createElement("input");i.type="file";i.accept="video/*";i.onchange=async()=>{const f=i.files[0];if(!f)return;if(MARKET_LIVE&&courseId){try{toast("Enviando vídeo para o Storage…");const up=await dataAdapter.uploadCourseVideo(courseId,f,scope);cb({fn:up.fn,u:up.url,sz:up.sz});toast("Vídeo enviado para verificação de segurança.")}catch(err){toast(err?.message||"Falha ao enviar vídeo.")}return}cb({fn:f.name,u:URL.createObjectURL(f),sz:f.size})};i.click()}
-function resolveVideoSource(raw){
- const url=String(raw||"").trim();if(!url)return null;
- if(url.startsWith("storage://"))return{type:"storage",path:url.slice(10)};
- if(url.startsWith("blob:"))return{type:"video",src:url};
- if(!/^https?:\/\//i.test(url))return null;
- const yt=url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
- if(yt)return{type:"iframe",provider:"YouTube",src:`https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`};
- const vm=url.match(/(?:player\.)?vimeo\.com\/(?:video\/)?([0-9]{5,15})/);
- if(vm)return{type:"iframe",provider:"Vimeo",src:`https://player.vimeo.com/video/${vm[1]}`};
- if(/mediadelivery\.net\/embed|pandavideo\.com|player\.mux\.com|embed/i.test(url))return{type:"iframe",provider:"Streaming",src:url};
- return{type:"video",src:url,hls:/\.m3u8(\?|$)/i.test(url)};
-}
-function completePlayerLesson(id,k){
- const m=fm(id);if(!m)return;
- if(!own.has(id)){const st=$("#p-stage");if(st&&typeof renderFimPrevia==="function")st.innerHTML=renderFimPrevia(m);return}
- (done[id]=done[id]||new Set()).add(k);setLessonTime(id,k,0);getS(id).w+=(parseInt(m.L[k]?.[1])||0)/60;prog[id]=Math.round(done[id].size/m.L.length*100);if(prog[id]===100)queueAutomation("conclusao",m.t);saveState();toast(prog[id]===100?"Mentoria concluída. Certificado liberado.":"Aula concluída");player(id,Math.min(k+1,m.L.length-1));
-}
-function mountNativeVideo(sc,src,id,k){
- sc.innerHTML=`<video controls playsinline preload="metadata" src="${esc(src)}" style="position:absolute;inset:0;width:100%;height:100%;background:#000"></video>`;
- const v=sc.querySelector("video"),seek=$("#seek");if(!v)return;
- let lastSave=0,lastPersist=0;
- v.addEventListener("loadedmetadata",()=>{const sv=getLessonTime(id,k);if(sv>2&&v.duration&&sv<v.duration-2)try{v.currentTime=sv}catch(_){}});
- v.addEventListener("timeupdate",()=>{if(seek&&v.duration)seek.style.width=Math.min(100,Math.round((v.currentTime/v.duration)*100))+"%";const now=Date.now();if(now-lastSave>2500){lastSave=now;setLessonTime(id,k,Math.floor(v.currentTime));if(now-lastPersist>10000){lastPersist=now;saveState()}}});
- v.addEventListener("pause",()=>{if(v.currentTime>1&&(!v.duration||v.currentTime<v.duration-1)){setLessonTime(id,k,Math.floor(v.currentTime));saveState()}});
- v.addEventListener("ended",()=>completePlayerLesson(id,k));
- v.addEventListener("error",()=>{sc.innerHTML='<p style="color:var(--steel);padding:20px;text-align:center">Não foi possível reproduzir este vídeo aqui. Verifique o formato (MP4/WebM/HLS) ou a URL.</p>'});
-}
 const matLi=(m,ok)=>m.F.map(f=>`<li><div>${ico(f.t)}${esc(f.n)}</div>${ok?`<button class="dlb" data-a="dl" data-m="${m.id}" data-f="${f.id}">${f.t==="link"?"Abrir ↗":"⬇ Baixar"}</button>`:`<span>🔒 Após a compra</span>`}</li>`).join("");
 const _dt=detail;detail=function(id){if(!fm(id))return;_dt(id);const m=cur,buy=document.querySelector("#ov .buy");if(m.F.length)document.querySelector("#ov .m-body>div").insertAdjacentHTML("beforeend",`<h3 style="margin-top:20px">Materiais para download · ${m.F.length}</h3><ul class="les">${matLi(m,own.has(m.id))}</ul>`);if(buy)buy.insertAdjacentHTML("beforeend",`<hr style="border:0;border-top:1px solid #2c2f35;margin:16px 0"><button class="btn s" data-support="${m.id}">${hasAccess(m.id)?"Conversar e agendar ao vivo":"Conhecer atendimento do mentor"}</button><small style="display:block;color:var(--steel);margin-top:9px">Chat por mentoria e solicitação de encontro com ${esc(P[m.id]?.n||"o mentor")}.</small>`)};
-const _p2=player;player=function(id,li){if(!fm(id))return;_p2(id,li);const m=cur;if(m.F.length&&own.has(m.id))document.querySelector("#pl .side").insertAdjacentHTML("beforeend",`<h3 style="margin-top:22px">Materiais</h3><ul class="les">${matLi(m,true)}</ul>`);
- const k=+$("#pl").dataset.li,l=m.L[k],sc=document.querySelector("#pl .screen");
- const src=l&&l[2]&&(own.has(m.id)||k===0)?resolveVideoSource(l[2]):null;
- if(src&&sc){
-  if(src.type==="video"){mountNativeVideo(sc,src.src,m.id,k)}
-  else if(src.type==="storage"){sc.innerHTML='<p style="color:var(--steel);padding:20px;text-align:center">Carregando vídeo protegido…</p>';void dataAdapter.getCourseVideoUrl(m.id,src.path).then(r=>{if(r?.url)mountNativeVideo(sc,r.url,m.id,k);else sc.innerHTML='<p style="color:var(--steel);padding:20px;text-align:center">Vídeo em processamento de segurança. Tente novamente em instantes.</p>'}).catch(e=>{sc.innerHTML=`<p style="color:var(--steel);padding:20px;text-align:center">${esc(e?.message||"Não foi possível carregar o vídeo.")}</p>`})}
-  else if(src.type==="iframe"){sc.innerHTML=`<iframe src="${esc(src.src)}" title="${esc(l[0])}" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;const st=$("#p-stage");if(st&&own.has(m.id)&&!st.querySelector('[data-a="pl-complete"]'))st.insertAdjacentHTML("beforeend",`<div style="margin-top:12px"><button class="btn s sm" data-a="pl-complete" data-m="${m.id}" data-i="${k}">✓ Marcar aula como concluída</button></div>`)}
- }};
 function setRole(r){role=r;const s=document.querySelector(".seg"),a=r==="admin";s.dataset.role=r;s.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.r===r));
  $("#login").dataset.role=r;signup=false;$("#nf").hidden=true;$("#lt").textContent=a?"Área do administrador":"Entrar";$("#lbtn").textContent="Entrar";$("#lerr").textContent="";
  document.querySelector(".lg-new").style.display=a?"none":"";$("#lsw").textContent="Novo por aqui?";$("#lswb").textContent="Crie sua conta";
@@ -374,65 +338,6 @@ function openStudentModal(idx){
   <div class="a-sec" style="margin:12px 0 18px;padding:14px 16px"><h3 style="margin:0 0 8px;font-size:14px">Mentorias liberadas (${courses.length})</h3>${courses.map(c=>`<div class="adm-act-row" style="padding:8px 0"><span class="adm-dot"></span><div class="adm-act-txt"><b>${esc(c)}</b></div></div>`).join("")}</div>
   <div class="btns" style="justify-content:flex-end"><button type="button" class="btn s" data-a="xed">Cancelar</button><button type="submit" class="btn p">Salvar alterações</button></div></form></div>`;
  $("#aov").classList.add("on");
-}
-let liveReplyFiles=[];
-function liveStudentName(course,idx=0){const t=course?.t||"",found=ST.find(s=>(s.courses||[]).includes(t));return found?.n||ST[idx%ST.length]?.n||"Ana Paula Ribeiro"}
-const liveRemote={requests:[],messages:[],loaded:false,loading:false};
-const reqSource=()=>MARKET_LIVE?liveRemote.requests:mentorRequests;
-async function loadLiveRemote(){if(!MARKET_LIVE||liveRemote.loading)return;liveRemote.loading=true;try{const[r,m]=await Promise.all([dataAdapter.listMentorRequestsAdmin(),dataAdapter.listMentorMessagesAdmin()]);liveRemote.requests=r;liveRemote.messages=m;liveRemote.loaded=true}catch(e){liveRemote.loaded=true;toast(e?.message||"Não foi possível carregar os dados do mentor ao vivo.")}liveRemote.loading=false;admDraw()}
-function ensureLiveRemote(){if(MARKET_LIVE&&!liveRemote.loaded&&!liveRemote.loading)void loadLiveRemote()}
-function liveConvs(){
- if(!MARKET_LIVE)return M.map((m,i)=>({key:String(m.id),m,student:liveStudentName(m,i),uid:"",th:mentorThreads[String(m.id)]||[]}));
- const map=new Map(),add=(uid,courseId,name)=>{const key=`${uid}:${courseId}`;if(!map.has(key))map.set(key,{key,uid,m:fm(+courseId)||{id:+courseId,t:`Mentoria ${courseId}`},student:name||`Aluno ${String(uid).slice(0,6)}`,th:[]});const c=map.get(key);if(name&&!c.student.trim())c.student=name;return c};
- liveRemote.requests.forEach(r=>add(r.uid,r.courseId,r.studentName));
- liveRemote.messages.forEach(x=>add(x.uid,x.courseId,x.studentName).th.push({role:x.role,text:x.text,at:x.createdAt,studentName:x.studentName}));
- return[...map.values()];
-}
-async function setReqStatus(id,status){
- const r=reqSource().find(x=>x.id===id);if(!r)return;
- try{if(MARKET_LIVE)await dataAdapter.updateMentorRequestAdmin({uid:r.uid,requestId:r.id,status});r.status=status;saveState();admDraw();toast(`Agendamento marcado como ${REQ_ST[status]||status}.`)}catch(e){toast(e?.message||"Não foi possível atualizar o agendamento.")}
-}
-const REQ_ST={requested:"Solicitado",confirmed:"Confirmado",completed:"Concluído",cancelled:"Cancelado"};
-function liveSubNav(){const n=reqSource().filter(r=>r.status==="requested").length;return `<div class="cat-chips" style="margin-bottom:16px"><button class="chip" data-a="livesub" data-s="chat" aria-pressed="${liveSub==="chat"}">Chat com alunos</button><button class="chip" data-a="livesub" data-s="agendamentos" aria-pressed="${liveSub==="agendamentos"}">Agendamentos (${reqSource().length}${n?` · ${n} novo(s)`:""})</button></div>`}
-function reqStudent(r,ri){const rc=fm(r.courseId);return r.studentName||liveStudentName(rc,ri)}
-function agendamentosTab(){
- ensureLiveRemote();
- const q=reqSearch.trim().toLowerCase();
- const list=reqSource().map((r,i)=>({r,i})).filter(({r,i})=>(reqFilter==="all"||r.status===reqFilter)&&(!q||`${reqStudent(r,i)} ${fm(r.courseId)?.t||""} ${r.topic||""} ${r.date||""}`.toLowerCase().includes(q))).reverse();
- const flt=[["all","Todos"],["requested","Novos"],["confirmed","Confirmados"],["completed","Concluídos"],["cancelled","Cancelados"]].map(([k,l])=>`<button class="chip" data-a="reqfilter" data-s="${k}" aria-pressed="${reqFilter===k}">${l}</button>`).join("");
- return `<div class="a-pg"><div class="a-ttl"><div><h1>Mentor ao vivo · Agendamentos</h1></div></div>${liveSubNav()}
- <div style="margin-bottom:14px">${admSearchBar("adm-req-q",reqSearch,"Buscar por aluno, mentoria ou dúvida…")}</div>
- <div class="cat-chips" style="margin-bottom:14px">${flt}</div>
- <div class="a-pn adm-table-wrap" style="padding:0"><table class="care-table"><thead><tr><th>Aluno</th><th>Mentoria</th><th>Data</th><th>Dúvida</th><th>Status</th><th>Ações</th></tr></thead><tbody>${list.map(({r,i})=>{const rc=fm(r.courseId);return `<tr><td><button class="lk" style="text-align:left;font-weight:700;color:#fff" data-a="req-modal" data-id="${esc(r.id)}">${esc(reqStudent(r,i))}</button></td><td><span class="tag">${esc(rc?.t||"Mentoria")}</span></td><td>${esc(r.date||"—")}<small style="display:block;color:#8d8d8d">${esc(r.period||"")}</small></td><td style="max-width:280px"><small style="color:#cfcfcf">${esc((r.topic||"").slice(0,90))}${(r.topic||"").length>90?"…":""}</small></td><td><span class="tag ${r.status==="confirmed"||r.status==="completed"?"g":""}">${esc(REQ_ST[r.status]||r.status)}</span></td><td><div class="btns"><button class="btn p sm" data-a="req-modal" data-id="${esc(r.id)}">Ver detalhes</button></div></td></tr>`}).join("")||`<tr><td colspan="6" class="care-muted">Nenhum agendamento encontrado.</td></tr>`}</tbody></table></div></div>`;
-}
-function openReqModal(id){
- const ri=reqSource().findIndex(x=>x.id===id),r=reqSource()[ri];if(!r)return;
- ed=null;studentDetailIdx=-1;mentModalId=0;planModalId="";miniPlanModalIdx=-1;prodModalId=0;couponModalIdx=-1;bumpModalIdx=-1;reqModalId=id;
- const rc=fm(r.courseId);
- $("#aov").innerHTML=`<div class="modal" style="max-width:680px;width:94vw;padding:26px;max-height:90vh;overflow-y:auto"><button class="x" data-a="xed" aria-label="Fechar">✕</button>
-  <div class="a-ttl" style="margin-bottom:16px"><div><span class="tag">DETALHES DO AGENDAMENTO</span><h2 style="margin:6px 0 2px">${esc(reqStudent(r,ri))}</h2><p style="margin:0;color:var(--steel);font-size:13px">${esc(rc?.t||"Mentoria")} · ${esc(REQ_ST[r.status]||r.status)}</p></div></div>
-  <div class="g2"><div class="care-kv"><span>Data</span><b>${esc(r.date||"—")}</b></div><div class="care-kv"><span>Período</span><b>${esc(r.period||"—")}</b></div><div class="care-kv"><span>Mentoria</span><b>${esc(rc?.t||"—")}</b></div><div class="care-kv"><span>Solicitado em</span><b>${esc(r.createdAt?new Date(r.createdAt).toLocaleString("pt-BR"):"—")}</b></div></div>
-  <div class="a-sec" style="margin:14px 0"><h3 style="margin:0 0 6px">Dúvida do aluno</h3><p style="margin:0;color:#e6e6e6;line-height:1.6;white-space:pre-wrap">${esc(r.topic||"Sem descrição.")}</p></div>
-  <form id="adm-req-edit-form"><label class="fld">Status do agendamento<select id="re-st">${Object.entries(REQ_ST).map(([k,l])=>`<option value="${k}" ${r.status===k?"selected":""}>${l}</option>`).join("")}</select></label>
-  <div class="btns" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn s" data-a="xed">Fechar</button><button type="submit" class="btn p">Salvar status</button></div></form></div>`;
- $("#aov").classList.add("on");
-}
-function liveMentorTab(){
- if(liveSub==="agendamentos")return agendamentosTab();
- ensureLiveRemote();const convs=liveConvs(),sel=convs.find(c=>c.key===liveSelKey)||(!MARKET_LIVE&&convs.find(c=>c.m.id===liveReplyCourseId))||convs[0]||null,course=sel?.m||M[0],curStudent=sel?.student||"Aluno";
- const thread=sel?sel.th:[],lq=liveSearch.trim().toLowerCase();
- const cList=convs.filter(({m,student})=>!lq||`${student} ${m.t}`.toLowerCase().includes(lq));
- const clipSvg=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
- const sendSvg=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
- const inboxHtml=`<aside class="zchat-inbox" aria-label="Solicitações e conversas"><div class="zchat-inbox-head"><b>Conversas (${cList.length})</b></div><div style="padding:8px 8px 4px">${admSearchBar("adm-live-q",liveSearch,"Buscar aluno ou mentoria…",true)}</div><div class="zchat-inbox-list">${cList.map(({m,student,th,key,uid})=>{const last=th[th.length-1],reqs=reqSource().filter(r=>r.courseId===m.id&&(!uid||r.uid===uid)&&r.status==="requested").length;return `<button class="zchat-inbox-item ${key===sel?.key?"on":""}" data-a="livepick" data-k="${esc(key)}"><span class="zchat-inbox-av">${esc(student[0]||"A")}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(student)}</b>${reqs?`<small style="color:#ff7a00;font-weight:700">${reqs} ped.</small>`:`<small>${th.length} msg</small>`}</div><span>${esc(m.t)}</span><small>${esc(last?.text||"Nenhuma mensagem ainda")}</small></div></button>`}).join("")||`<p class="care-muted" style="padding:12px">Nenhuma conversa encontrada.</p>`}</div></aside>`;
- const attBar=liveReplyFiles.length?`<div class="chat-att-bar">${liveReplyFiles.map((f,i)=>`<span class="chat-att-chip">${clipSvg}<span>${esc(f.name)} (${Math.max(1,Math.round(f.size/1024))} KB)</span><button type="button" data-a="live-att-rm" data-i="${i}" aria-label="Remover anexo">✕</button></span>`).join("")}</div>`:"";
- return `<div class="a-pg adm-chat-full"><div class="a-ttl"><div><h1>Mentor ao vivo</h1></div></div>${liveSubNav()}<div class="care-desk care-desk-3col">${inboxHtml}
- <section class="zchat-main care-desk-zchat">
-  <div class="zchat-top"><div class="zchat-top-l"><div class="zchat-ai-av">${vantIcon("mentor-live",16)}</div><div class="zchat-title">${esc(curStudent)} <span>· ${esc(course?.t||"Mentoria")}</span></div></div><div class="zchat-online"><span class="dot"></span>Canal ativo</div></div>
-  <div class="zchat-feed care-desk-log"><div class="zchat-col">${thread.length?thread.map(m=>m.role==="mentor"?`<div class="zchat-user-bubble"><small style="display:block;font-size:11.5px;color:#9a9a9a;margin-bottom:4px">Mentor VANT</small>${m.files?.length?`<div class="chat-msg-atts" style="margin:0 0 6px">${m.files.map(f=>`<span class="chat-msg-att">${clipSvg}<b>${esc(f.name)}</b></span>`).join("")}</div>`:""}${esc(m.text)}</div>`:`<div class="zchat-ai-row"><div class="zchat-ai-av">${userAvatarHtml(15)}</div><div class="zchat-ai-body"><div class="care-desk-meta"><b>${m.role==="system"?"VANT":esc(m.studentName||curStudent)}</b></div><p>${esc(m.text)}</p></div></div>`).join(""):`<div class="zchat-welcome"><div class="zchat-ai-av" style="width:48px;height:48px">${vantIcon("mentor-live",22)}</div><h2>Nenhuma mensagem ainda</h2><p>As dúvidas enviadas por ${esc(curStudent)} em ${esc(course?.t||"Mentoria")} aparecerão aqui.</p></div>`}</div></div>
-  <form class="zchat-foot" id="adm-live-reply" style="padding:10px 20px 14px"><div class="zchat-col" style="gap:8px">${attBar}<div class="zchat-box"><input id="adm-live-file" type="file" multiple hidden><textarea id="adm-live-txt" rows="2" placeholder="Responder a ${esc(curStudent)} nesta mentoria…"></textarea><div class="zchat-box-row"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="chat-att-btn" data-a="live-attach">${clipSvg} Anexar arquivo</button><span class="zchat-note" style="margin:0">${esc(curStudent)} · ${esc(course?.t||"Mentoria")}</span></div><button class="zchat-send" type="submit" aria-label="Responder">${sendSvg}</button></div></div></div></form>
- </section>
- <aside class="care-desk-side"><section class="a-sec"><h3>Solicitações de agendamento (${reqSource().length})</h3>${reqSource().length?reqSource().map((r,ri)=>{const rc=fm(r.courseId),rs=r.studentName||liveStudentName(rc,ri);return `<div class="adm-act-row"><span class="adm-dot"></span><div class="adm-act-txt"><b>${esc(rs)}</b> · ${esc(rc?.t||"Mentoria")}<small style="display:block;color:#8d8d8d">${esc(r.date)} (${esc(r.period)}) · ${esc(r.topic)} · ${esc(r.status)}</small></div><div class="btns">${r.status==="requested"?`<button class="btn p sm" data-a="mreq" data-id="${esc(r.id)}" data-st="confirmed">Confirmar</button>`:""}${r.status!=="completed"?`<button class="btn s sm" data-a="mreq" data-id="${esc(r.id)}" data-st="completed">Concluir</button>`:""}</div></div>`}).join(""):`<p class="care-muted" style="margin:0">Nenhuma solicitação de encontro pendente.</p>`}</section></aside></div></div>`;
 }
 const adminName=()=>user.name||ADMU.name,apmHTML=()=>`<div class="ph"><span class="avatar">${userAvatarHtml(18)}</span><div><b>${esc(adminName())}</b><small>${esc(user.email)}</small><span class="plan">Administrador</span></div></div><div class="ps"><div><b>${M.length}</b><small>mentorias</small></div><div><b>${nL()}</b><small>aulas</small></div><div><b>${nF()}</b><small>materiais</small></div></div><hr>${[["painel","Painel","Visão geral"],["mentorias","Mentorias",M.length+" no catálogo"],["experts","Mini Experts",adminMiniExperts.length+" especialistas"],["produtos","Produtos e valores",""],["planos","Planos e bibliotecas",""],["alunos","Alunos",ST.length+" cadastrados"],["mentor-vivo","Mentor ao vivo",mentorRequests.length+" pedidos"],["automacoes","Fluxos e automações",autoRules.length+" fluxos"]].map(x=>`<button class="pi" role="menuitem" data-a="tab" data-t="${x[0]}">${x[1]}<small>${x[2]}</small></button>`).join("")}<hr><button class="pi" role="menuitem" data-a="prev">Ver como aluno<small>Catálogo</small></button><hr><button class="pi out" role="menuitem" data-a="alogout">Sair da conta</button>`;
 function admDraw(){const T=[["painel","Painel"],["mentorias","Mentorias"],["experts","Mini Experts"],["produtos","Produtos e valores"],["planos","Planos"],["alunos","Alunos"],["mentor-vivo","Mentor ao vivo"],["care","Atendimento"],["automacoes","Fluxos e automações"]];if(!fm(pubM)&&M.length)pubM=M[0].id;

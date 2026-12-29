@@ -840,6 +840,48 @@ body[data-page=co] header{display:flex!important}
 .co-top{position:static!important;background:transparent!important;backdrop-filter:none!important;border-bottom:0!important;max-width:1160px;margin:0 auto;padding:20px 4vw 0!important}
 .checkout-intro{margin:16px auto 20px!important}
 .player .p-bar{background:transparent!important;border-bottom:0!important}
+#adm{background:#0b0b0b!important;padding:0!important}
+.adm-zip-shell{display:flex;min-height:100vh;background:#0b0b0b;color:#fff}
+.adm-side{width:260px;flex:none;background:#101010;border-right:1px solid #1f1f1f;padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.adm-side-brand{display:flex;align-items:center;gap:10px;padding:0 10px 16px}
+.adm-side-brand img{height:24px;width:auto;display:block}
+.adm-side-nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.adm-side-btn{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:500;color:#bdbdbd;background:transparent;border:1px solid transparent;text-align:left;width:100%;transition:.15s}
+.adm-side-btn svg{flex:none;color:#8d8d8d}
+.adm-side-btn:hover{color:#fff;background:#171717}
+.adm-side-btn[aria-current=true]{color:#fff;font-weight:700;background:#241709;border-color:#5a3a1a}
+.adm-side-btn[aria-current=true] svg{color:#ff7a00}
+.adm-side-sec{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#ff7a00;padding:18px 12px 8px}
+.adm-side-foot{margin-top:auto;padding-top:16px;border-top:1px solid #1f1f1f;display:flex;flex-direction:column;gap:6px}
+.adm-side-user{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#141414;border:1px solid #222}
+.adm-side-user .avatar{width:32px;height:32px;flex:none}
+.adm-side-user b{display:block;font-size:13.5px;color:#fff}
+.adm-side-user small{display:block;font-size:11.5px;color:#8d8d8d}
+.adm-side-link{background:none;border:0;color:#9a9a9a;font-size:13.5px;font-weight:500;text-align:left;padding:8px 12px;border-radius:10px;cursor:pointer}
+.adm-side-link:hover{color:#fff;background:#171717}
+.adm-side-link.out:hover{color:#ff8f8f}
+.adm-main{flex:1;min-width:0;padding:32px 36px 64px;overflow-x:hidden}
+.adm-main .a-pg{max-width:1200px;margin:0 auto;padding:0!important}
+.adm-main .a-ttl{margin-bottom:24px!important}
+.adm-main .a-ttl h1{font-size:clamp(26px,3vw,32px)!important;letter-spacing:-.035em}
+.adm-main .a-k,.adm-main .a-pn,.adm-main .a-sec{background:#141414!important;border:1px solid #262626!important;border-radius:18px!important}
+.adm-main .a-pn h3,.adm-main .a-sec h3{font-size:16px;font-weight:700;margin:0 0 14px;color:#fff}
+.adm-zrow{margin-bottom:14px}.adm-zrow:last-child{margin-bottom:0}
+.adm-zrow-t{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;color:#ececec}
+.adm-zrow-t span:last-child{color:#9a9a9a;white-space:nowrap}
+.adm-act-pn{padding:22px!important}
+.adm-act-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #232323;font-size:14px}
+.adm-act-row:first-of-type{border-top:0}
+.adm-dot{width:8px;height:8px;border-radius:50%;background:#ff7a00;flex:none}
+.adm-act-txt{flex:1;min-width:0;color:#e5e5e5}
+.adm-act-row small{color:#8d8d8d;font-size:12.5px;white-space:nowrap}
+.adm-act-row strong{color:#fff;font-weight:700;white-space:nowrap}
+.adm-pv-hi{display:flex;gap:14px;align-items:center;border:1px solid #ff7a00;background:#241709;border-radius:14px;padding:12px}
+.adm-pv-hi b{display:block;font-size:15px;color:#fff}
+.adm-pv-hi small{display:block;font-size:13px;color:#9a9a9a;margin-top:4px}
+.a-dz{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px dashed #3a3a3a!important;border-radius:14px!important;background:#101010!important;padding:24px!important}
+.a-dz svg{color:#ff7a00}
+@media(max-width:960px){.adm-zip-shell{flex-direction:column}.adm-side{width:100%;height:auto;position:static;border-right:0;border-bottom:1px solid #1f1f1f}.adm-side-nav{flex-direction:row;flex-wrap:wrap}.adm-side-btn{width:auto}.adm-side-sec{width:100%}.adm-main{padding:20px 16px 48px}}
 </style>
 </head>
 <body class="auth" data-page="home">
@@ -875,7 +917,7 @@ body[data-page=co] header{display:flex!important}
 <script src="/marketplace/features/experience.js?v=20261247"></script>
 <script src="/marketplace/core/shell.js?v=20261248"></script>
 <script src="/marketplace/features/experts.js?v=20261247"></script>
-<script src="/marketplace/features/admin.js?v=20261241"></script>
-<script src="/marketplace/features/care.js?v=20261245"></script>
+<script src="/marketplace/features/admin.js?v=20261249"></script>
+<script src="/marketplace/features/care.js?v=20261249"></script>
 </body>
 </html>

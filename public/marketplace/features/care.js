@@ -297,5 +297,9 @@
     if (event.target.closest('nav button[data-v="care"]')) { view = "care"; setTimeout(() => { render(); void renderCustomer(); }, 0); }
     if (event.target.closest('#adm [data-t="care"]')) setTimeout(() => void renderAdmin(), 0);
   });
-  window.VantCare = { render: renderCustomer, renderAdmin };
+  function openAdminTab(tab) {
+    if (tab) state.adminTab = tab;
+    return renderAdmin();
+  }
+  window.VantCare = { render: renderCustomer, renderAdmin, openAdminTab };
 }());

@@ -6,7 +6,7 @@
     tickets: [], refunds: [], orders: [], current: null, detail: null,
     category: "outros", view: "home", ticketFilter: "all",
     refundStep: 1, refundOrderId: "", refundReason: "Cobrança duplicada", refundDesc: "",
-    adminTab: "desk", adminSearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
+    adminTab: "desk", adminSearch: "", historyId: "", historyDetail: null, historySearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
     adminQueue: [], adminRefunds: [], team: [
       { id: "equipe-1", name: "Equipe 1", status: "online" },
       { id: "equipe-2", name: "Equipe 2", status: "online" },
@@ -200,7 +200,7 @@
     try {
       [state.adminQueue, state.adminRefunds] = localMode() ? [loadLocalStore().tickets, loadLocalStore().refunds] : await Promise.all([dataAdapter.loadAdminSupportQueue(), dataAdapter.listRefundRequests()]);
     } catch (error) { main.innerHTML = `<div class="a-pg"><div class="state-card"><h2>VANT Care — Atendimento</h2><p>${esc(error?.message || "Não foi possível carregar a fila.")}</p></div></div>`; return; }
-    const nav = `<div class="care-admin-nav">${[["desk", "Chat de atendimento"], ["queue", "Fila"], ["refunds", "Reembolsos"], ["team", "Equipe e atribuição"]].map(([k, l]) => `<button class="chip" data-care-atab="${k}" aria-pressed="${state.adminTab === k}">${l}</button>`).join("")}<button class="btn s sm" style="margin-left:auto" data-care-export>Exportar CSV</button></div>`;
+    const nav = `<div class="care-admin-nav">${[["desk", "Chat de atendimento"], ["history", "Chats anteriores"], ["queue", "Fila"], ["refunds", "Reembolsos"], ["team", "Equipe e atribuição"]].map(([k, l]) => `<button class="chip" data-care-atab="${k}" aria-pressed="${state.adminTab === k}">${l}</button>`).join("")}<button class="btn s sm" style="margin-left:auto" data-care-export>Exportar CSV</button></div>`;
     let body = "";
     if (state.adminTab === "dashboard") {
       const open = state.adminQueue.filter((t) => !["resolved", "closed"].includes(t.status)).length;
@@ -233,9 +233,29 @@
       body = `<div class="pn" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Sem responsável (${unassigned.length})</h3><small class="care-muted">Distribui igualmente entre os atendentes online.</small></div><button class="btn p sm" data-care-distribute>Distribuir automaticamente</button></div></div>
       <div class="care-team-grid">${state.team.map((m) => { const active = state.adminQueue.filter((t) => t.assignedTo === m.name && !["resolved", "closed"].includes(t.status)).length; const solved = state.adminQueue.filter((t) => t.assignedTo === m.name && ["resolved", "closed"].includes(t.status)).length; return `<div class="pn"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(m.name)}</b><span class="tag g">Online</span></div><div style="display:flex;gap:16px"><div><b style="font-size:22px">${active}</b><small style="display:block;color:var(--steel)">Em andamento</small></div><div><b style="font-size:22px">${solved}</b><small style="display:block;color:var(--steel)">Resolvidos</small></div></div></div>`; }).join("")}</div>`;
     }
-    if (state.adminTab === "desk" && !state.adminTicketDetail && state.adminQueue.length) {
-      state.adminTicketId = state.adminQueue[0].id;
+    const deskQueue = state.adminQueue.filter((t) => t.status !== "closed");
+    if (state.adminTab === "desk" && state.adminTicketDetail && state.adminTicketDetail.ticket?.status === "closed") state.adminTicketDetail = null;
+    if (state.adminTab === "desk" && !state.adminTicketDetail && deskQueue.length) {
+      state.adminTicketId = deskQueue[0].id;
       state.adminTicketDetail = await apiGetTicket(state.adminTicketId);
+    }
+    if (state.adminTab === "desk" && !deskQueue.length) {
+      body = `<div class="pn" style="text-align:center;padding:36px"><h3 style="margin:0 0 6px">Nenhum atendimento aberto</h3><p class="care-muted" style="margin:0 0 14px">Todos os chats foram encerrados. Consulte os chats anteriores quando precisar.</p><button class="btn p sm" data-care-atab="history">Ver chats anteriores</button></div>`;
+    }
+    if (state.adminTab === "history") {
+      const hq = state.historySearch.trim().toLowerCase();
+      const nm = (item, idx) => item?.customerName || item?.studentName || (typeof ST !== "undefined" && ST[idx % ST.length]?.n) || "Aluno";
+      const hist = state.adminQueue.map((t, i) => ({ t, i })).filter(({ t, i }) => ["resolved", "closed"].includes(t.status) && (!hq || `${nm(t, i)} ${t.protocol || ""} ${t.subject || ""}`.toLowerCase().includes(hq)));
+      const hd = state.historyDetail;
+      let detail = "";
+      if (hd) {
+        const ht = hd.ticket || {}, hi = Math.max(0, state.adminQueue.findIndex((x) => x.id === ht.id)), hn = nm(ht, hi);
+        detail = `<div class="care-overlay" data-care-hclose style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.76);display:grid;place-items:center;padding:18px"><div class="modal" style="background:#141414;border:1px solid #2b2b2b;border-radius:20px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;position:relative"><button class="x" data-care-hclose aria-label="Fechar">✕</button>
+          <span class="tag">CHAT ANTERIOR · SOMENTE LEITURA</span><h2 style="margin:6px 0 2px">${esc(hn)}</h2><p style="margin:0 0 14px;color:#8d8d8d;font-size:13px">${esc(ht.protocol || "VC")} · ${esc(ht.subject || "Atendimento")} · ${esc(statusLabel[ht.status] || ht.status || "")}</p>
+          <div class="zchat-col" style="gap:14px">${(hd.messages || []).map((m) => m.internal ? `<div class="care-desk-note"><div class="care-desk-meta"><b>Nota interna</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div>` : m.authorRole !== "customer" && m.authorRole !== "ai" ? `<div class="zchat-user-bubble"><small style="display:block;font-size:11.5px;color:#9a9a9a;margin-bottom:4px">Equipe VANT Care · ${fmt(m.createdAt)}</small>${esc(m.body)}</div>` : `<div class="zchat-ai-row"><div class="zchat-ai-body"><div class="care-desk-meta"><b>${esc(m.authorRole === "ai" ? "Assistente IA" : hn)}</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`).join("") || `<p class="care-muted">Nenhuma mensagem registrada.</p>`}</div></div></div>`;
+      }
+      body = `<div style="margin-bottom:14px"><label class="adm-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="care-hq" type="search" placeholder="Buscar chat anterior por aluno, protocolo ou assunto…" value="${esc(state.historySearch)}"></label></div>
+      <div class="pn care-table-wrap" style="padding:0"><table class="care-table"><thead><tr><th>Aluno</th><th>Protocolo</th><th>Assunto</th><th>Status</th><th>Atualizado</th><th>Ações</th></tr></thead><tbody>${hist.map(({ t, i }) => `<tr><td><b>${esc(nm(t, i))}</b></td><td>${esc(t.protocol || "")}</td><td>${esc(t.subject || "")}</td><td><span class="tag g">${esc(statusLabel[t.status] || t.status)}</span></td><td>${fmt(t.updatedAt)}</td><td><button class="btn p sm" data-care-hview="${esc(t.id)}">Ver chat</button></td></tr>`).join("") || `<tr><td colspan="6" class="care-muted">Nenhum chat anterior encontrado.</td></tr>`}</tbody></table></div>${detail}`;
     }
     main.classList.toggle("adm-chat-full", state.adminTab === "desk" && !!state.adminTicketDetail);
     if (state.adminTab === "desk" && state.adminTicketDetail) {
@@ -250,7 +270,7 @@
       const srchSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
       const isInt = state.adminReplyMode === "internal", dq = state.adminSearch.trim().toLowerCase();
       const files = state.adminFiles || [];
-      const filteredQueue = state.adminQueue.filter((item, idx) => !dq || `${stuName(item, idx)} ${item.protocol || ""} ${item.subject || ""} ${item.category || ""}`.toLowerCase().includes(dq));
+      const filteredQueue = deskQueue.filter((item, idx) => !dq || `${stuName(item, idx)} ${item.protocol || ""} ${item.subject || ""} ${item.category || ""}`.toLowerCase().includes(dq));
       const inboxHtml = `<aside class="zchat-inbox" aria-label="Solicitações de atendimento"><div class="zchat-inbox-head"><b>Solicitações (${filteredQueue.length})</b><button class="btn s sm" data-care-atab="queue">Fila</button></div><div style="padding:8px 8px 4px"><label class="adm-srch" style="min-height:36px;padding:0 10px;min-width:0">${srchSvg}<input id="care-aq" type="search" placeholder="Buscar aluno ou protocolo…" value="${esc(state.adminSearch)}" aria-label="Buscar solicitações"></label></div><div class="zchat-inbox-list">${filteredQueue.map((item, idx) => {
         const active = item.id === tk.id, high = item.priority === "high" || item.priority === "urgent", sName = stuName(item, idx);
         return `<button class="zchat-inbox-item ${active ? "on" : ""}" data-care-admin-ticket="${esc(item.id)}"><span class="zchat-inbox-av">${high ? "!" : esc(sName[0] || "A")}</span><div class="zchat-inbox-body"><div class="zchat-inbox-top"><b>${esc(sName)}</b><small>${esc(item.protocol || "VC")}</small></div><span>${esc(item.subject || "Chamado")}</span><small>${esc(statusLabel[item.status] || item.status || "Aberto")}</small></div></button>`;
@@ -269,6 +289,7 @@
             <div class="btns">
               <button class="btn p sm" data-care-desk-claim="${esc(tk.id)}">Assumir</button>
               <button class="btn s sm" data-care-desk-resolve="${esc(tk.id)}">Resolver</button>
+              <button class="btn s sm" style="color:#ff8a8a;border-color:#5a2222" data-care-desk-close="${esc(tk.id)}">Fechar chat</button>
             </div>
           </div>
           <div class="zchat-feed care-desk-log"><div class="zchat-col">${msgs.map((m) => {
@@ -324,7 +345,7 @@
   }
 
   document.addEventListener("click", (event) => {
-    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute],[data-care-rmode],[data-care-desk-claim],[data-care-desk-resolve],[data-care-desk-grant]");
+    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute],[data-care-rmode],[data-care-desk-claim],[data-care-desk-resolve],[data-care-desk-close],[data-care-hview],[data-care-hclose],[data-care-desk-grant]");
     if (!t) return;
     if (t.dataset.careView) { state.view = t.dataset.careView; if (state.view === "home") { state.current = null; state.detail = null; } render(); }
     else if (t.dataset.careQuick) { const d = document.querySelector("#care-description"), s = document.querySelector("#care-subject"); if (s) s.value = t.dataset.careQuick; if (d) { d.value = t.dataset.careQuick; d.focus(); } }
@@ -341,6 +362,9 @@
     else if (t.dataset.careRmode) { state.adminReplyMode = t.dataset.careRmode; void renderAdmin(); }
     else if (t.dataset.careDeskClaim) { updateLocalTicket(t.dataset.careDeskClaim, { assignedTo: typeof adminName === "function" ? adminName() : "Equipe VANT", status: "human" }); void openAdminTicket(t.dataset.careDeskClaim); toast("Chamado assumido por você."); }
     else if (t.dataset.careDeskResolve) { updateLocalTicket(t.dataset.careDeskResolve, { status: "resolved" }); void openAdminTicket(t.dataset.careDeskResolve); toast("Chamado marcado como resolvido."); }
+    else if (t.dataset.careDeskClose) { updateLocalTicket(t.dataset.careDeskClose, { status: "closed" }); state.adminTicketDetail = null; state.adminTicketId = ""; void renderAdmin(); toast("Chat encerrado. Consulte em Chats anteriores."); }
+    else if (t.dataset.careHview) { void apiGetTicket(t.dataset.careHview).then((d) => { state.historyDetail = d; return renderAdmin(); }); }
+    else if (t.hasAttribute("data-care-hclose")) { if (event.target.closest(".modal") && !event.target.closest(".x")) return; state.historyDetail = null; void renderAdmin(); }
     else if (t.dataset.careDeskGrant) { if (typeof M !== "undefined" && M[0]) own.add(M[0].id); updateLocalTicket(t.dataset.careDeskGrant, { status: "resolved" }); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); }
     else if (t.hasAttribute("data-care-export")) exportQueueCsv();
     else if (t.hasAttribute("data-care-internal-new")) {
@@ -360,7 +384,7 @@
     else if (t.dataset.careRefundDecision) void dataAdapter.decideRefundRequest({ refundId: t.dataset.careRefundDecision, status: t.dataset.careRefundStatus, note: "Decisão registrada no painel VANT Care." }).then(renderAdmin).catch((e) => toast(e?.message || "Não foi possível registrar a decisão."));
     else if (t.dataset.careRefundExecute) void dataAdapter.executeRefundRequest(t.dataset.careRefundExecute).then(renderAdmin).catch((e) => toast(e?.message || "O provedor não confirmou o reembolso."));
   });
-  document.addEventListener("input", (event) => { if (event.target.id === "care-aq") { state.adminSearch = event.target.value; void renderAdmin(); } });
+  document.addEventListener("input", (event) => { if (event.target.id === "care-aq") { state.adminSearch = event.target.value; void renderAdmin(); } else if (event.target.id === "care-hq") { state.historySearch = event.target.value; void renderAdmin().then(() => { const i = document.querySelector("#care-hq"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); } });
   document.addEventListener("change", (event) => {
     if (event.target.id === "care-ast") { state.adminStatus = event.target.value; void renderAdmin(); }
     else if (event.target.id === "care-acat") { state.adminCategory = event.target.value; void renderAdmin(); }

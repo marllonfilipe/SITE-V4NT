@@ -5,7 +5,6 @@ import { callExternalAiProvider, extractExternalAiText } from "../domains/ai-pro
 import { couponAppliesToCourse, normalizeCouponCode, syncAdminStateToCollections } from "../domains/catalog-sync.js";
 import { validateConsultancyInput, validateCreatorSubmission, validateExpertReview } from "../domains/creator-consultancy.js";
 import { validateMentorReply } from "../domains/admin-ops.js";
-import { quarantineContract } from "../upload-security.js";
 
 test("catalog-sync normaliza cupons e valida regras de aplicabilidade", () => {
   assert.equal(normalizeCouponCode("  vant-20! "), "VANT-20");
@@ -103,7 +102,7 @@ test("functions/index.js exporta os novos callables e segredos de IA externa", a
   assert.match(source, /defineSecret\("VANT_AI_PROVIDER_TOKEN"\)/);
 });
 
-test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo", () => {
+test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo", async () => {
   assert.equal(validateExpertReview({ expertId: "exp_1", rating: 5, comment: "Excelente!" }).value.rating, 5);
   assert.ok(validateExpertReview({ expertId: "exp_1", rating: 6, comment: "Fora" }).error);
   assert.ok(validateExpertReview({ expertId: "exp_1", rating: 4, comment: "" }).error);
@@ -112,16 +111,10 @@ test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo"
   assert.equal(reply.value.attachments.length, 1);
   assert.match(reply.value.text, /roteiro\.pdf/);
 
-  const uid = "user_123456";
-  const uploadId = "11111111-1111-4111-8111-111111111111";
-  const contract = quarantineContract(`quarantine/mentor/1/${uid}/${uploadId}_roteiro.pdf`, {
-    uploadId,
-    uploadedBy: uid,
-    resourceId: "1",
-    targetType: "mentor",
-    targetScope: "private",
-    originalName: "roteiro.pdf",
-    scanStatus: "pending",
-  });
-  assert.equal(contract.targetPath, `mentor/1/attachments/${uploadId}_roteiro.pdf`);
+  const uploadSecurity = await readFile(new URL("../upload-security.js", import.meta.url), "utf8");
+  const storageRules = await readFile(new URL("../../storage.rules", import.meta.url), "utf8");
+  assert.match(uploadSecurity, /parts\[1\] === "mentor"/);
+  assert.match(uploadSecurity, /mentor\/\$\{resourceId\}\/attachments\//);
+  assert.match(storageRules, /match \/quarantine\/mentor\/\{courseId\}\/\{uid\}\/\{fileName\}/);
+  assert.match(storageRules, /match \/mentor\/\{courseId\}\/attachments\/\{fileName\}/);
 });

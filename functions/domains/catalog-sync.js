@@ -39,7 +39,12 @@ export async function syncAdminStateToCollections({ db, FieldValue, state, actor
         description: clean(item.d || item.description, 1000),
         level: clean(item.lv || item.level || "Iniciante", 40),
         mentor: item.mentor && typeof item.mentor === "object" ? { n: clean(item.mentor.n, 80), r: clean(item.mentor.r, 120), b: clean(item.mentor.b, 300) } : null,
-        lessons: Array.isArray(item.L) ? item.L.slice(0, 100).map((l) => [clean(l?.[0], 160), clean(l?.[1], 24)]) : [],
+        lessons: Array.isArray(item.L) ? item.L.slice(0, 100).map((l) => ({
+          title: clean(Array.isArray(l) ? l[0] : l?.title, 160),
+          duration: clean(Array.isArray(l) ? l[1] : l?.duration, 24),
+          videoUrl: clean(Array.isArray(l) ? l[2] : l?.videoUrl, 600),
+          videoName: clean(Array.isArray(l) ? l[3] : l?.videoName, 160),
+        })).filter((l) => l.title) : [],
         materials: Array.isArray(item.F) ? item.F.slice(0, 60).map((f) => ({ id: clean(f?.id, 60), t: clean(f?.t, 12), n: clean(f?.n, 140), u: clean(f?.u, 400), fn: clean(f?.fn, 140), sz: clean(f?.sz, 40) })) : [],
         linkedMentoriaId: item.linkedMentoriaId || Number(id) || id,
         linkedMentoriaName: clean(item.linkedMentoriaName || item.t || item.title, 160),

@@ -183,6 +183,30 @@ export const scanMarketplaceUpload = onObjectFinalized({
   }, { merge: true });
 });
 
+export const authorizeCourseVideoUpload = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = await requireAdmin(request), courseId = String(request.data?.courseId || ""), scope = request.data?.scope === "public" ? "public" : "protected";
+  if (!validId(courseId)) throw new HttpsError("invalid-argument", "Mentoria inválida.");
+  await enforceOperationRate(uid, "course-video-upload", 15, 60 * 60 * 1000);
+  return { uploadId: crypto.randomUUID(), courseId, uid, targetScope: scope };
+});
+
+export const getCourseVideoUrl = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
+  const { uid } = requireAuth(request), courseId = String(request.data?.courseId || ""), storagePath = cleanText(request.data?.storagePath, 300);
+  if (!validId(courseId) || !/^courses\/[A-Za-z0-9_-]+\/(public|protected)\/[A-Za-z0-9._-]+$/.test(storagePath)) throw new HttpsError("invalid-argument", "Caminho de vídeo inválido.");
+  if (!storagePath.startsWith(`courses/${courseId}/`)) throw new HttpsError("permission-denied", "Vídeo não pertence a esta mentoria.");
+  const isPublic = storagePath.startsWith(`courses/${courseId}/public/`);
+  if (!isPublic) {
+    const user = await getAuth().getUser(uid);
+    const isAdmin = user.customClaims?.admin === true && user.disabled !== true;
+    if (!isAdmin && !(await hasCourseAccess(uid, courseId))) throw new HttpsError("permission-denied", "Acesso à aula não autorizado.");
+  }
+  const file = getStorage().bucket().file(storagePath);
+  const [meta] = await file.getMetadata().catch(() => [null]);
+  if (!meta || meta.metadata?.scanStatus !== "clean") throw new HttpsError("failed-precondition", "Vídeo ainda em verificação de segurança ou indisponível.");
+  const [url] = await file.getSignedUrl({ action: "read", expires: Date.now() + 60 * 60 * 1000 });
+  return { url, expiresInSec: 3600 };
+});
+
 export const authorizeMiniExpertUpload = onCall({ region: REGION, enforceAppCheck: true, consumeAppCheckToken: true }, async (request) => {
   const { uid } = await requireAdmin(request), expertId = String(request.data?.expertId || "");
   if (!validId(expertId)) throw new HttpsError("invalid-argument", "Mini Expert inválido.");

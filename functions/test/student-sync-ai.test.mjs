@@ -93,6 +93,8 @@ test("functions/index.js exporta os novos callables e segredos de IA externa", a
     "listCreatorExperts",
     "reviewCreatorExpert",
     "authorizeMentorUpload",
+    "authorizeCourseVideoUpload",
+    "getCourseVideoUrl",
     "createExpertReview",
     "listExpertReviews",
   ]) {
@@ -102,7 +104,7 @@ test("functions/index.js exporta os novos callables e segredos de IA externa", a
   assert.match(source, /defineSecret\("VANT_AI_PROVIDER_TOKEN"\)/);
 });
 
-test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo", async () => {
+test("valida avaliações de Mini Experts, vídeo de aulas e anexos/quarentena do Mentor ao vivo", async () => {
   assert.equal(validateExpertReview({ expertId: "exp_1", rating: 5, comment: "Excelente!" }).value.rating, 5);
   assert.ok(validateExpertReview({ expertId: "exp_1", rating: 6, comment: "Fora" }).error);
   assert.ok(validateExpertReview({ expertId: "exp_1", rating: 4, comment: "" }).error);
@@ -110,6 +112,16 @@ test("valida avaliações de Mini Experts e anexos/quarentena do Mentor ao vivo"
   const reply = validateMentorReply({ uid: "u1", courseId: "1", text: "", attachments: [{ uploadId: "11111111-1111-4111-8111-111111111111", name: "roteiro.pdf", size: 2048, type: "application/pdf" }] });
   assert.equal(reply.value.attachments.length, 1);
   assert.match(reply.value.text, /roteiro\.pdf/);
+
+  const writes = [];
+  await syncAdminStateToCollections({
+    db: { doc: (path) => ({ path }), batch: () => ({ set: (ref, data) => writes.push({ path: ref.path, data }), commit: async () => {} }) },
+    FieldValue: { serverTimestamp: () => "TS" },
+    actorUid: "admin-1",
+    state: { catalog: [{ id: 7, t: "Aula Vídeo", price: 197, pub: true, L: [["Aula 1", "12 min", "https://vimeo.com/12345678", "Streaming externo"]] }] },
+  });
+  assert.equal(writes[0].data.lessons[0].videoUrl, "https://vimeo.com/12345678");
+  assert.equal(writes[0].data.lessons[0].videoName, "Streaming externo");
 
   const uploadSecurity = await readFile(new URL("../upload-security.js", import.meta.url), "utf8");
   const storageRules = await readFile(new URL("../../storage.rules", import.meta.url), "utf8");

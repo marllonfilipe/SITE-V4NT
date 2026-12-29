@@ -840,13 +840,20 @@ body[data-page=co] header{display:flex!important}
 .co-top{position:static!important;background:transparent!important;backdrop-filter:none!important;border-bottom:0!important;max-width:1160px;margin:0 auto;padding:20px 4vw 0!important}
 .checkout-intro{margin:16px auto 20px!important}
 .player .p-bar{background:transparent!important;border-bottom:0!important}
-#adm{background:#0b0b0b!important;padding:0!important}
-.adm-zip-shell{display:flex;min-height:100vh;background:#0b0b0b;color:#fff}
-.adm-side{width:260px;flex:none;background:#101010;border-right:1px solid #1f1f1f;padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
+#adm{background:#0b0b0b!important;padding:0!important;overflow-x:hidden!important}
+#adm,.adm-side,.adm-main,.care-desk-log,.adm-table-wrap{scrollbar-width:thin;scrollbar-color:#2c2c2c transparent}
+#adm::-webkit-scrollbar,.adm-side::-webkit-scrollbar,.adm-main::-webkit-scrollbar,.care-desk-log::-webkit-scrollbar,.adm-table-wrap::-webkit-scrollbar{width:6px;height:6px}
+#adm::-webkit-scrollbar-track,.adm-side::-webkit-scrollbar-track,.adm-main::-webkit-scrollbar-track,.care-desk-log::-webkit-scrollbar-track,.adm-table-wrap::-webkit-scrollbar-track{background:transparent}
+#adm::-webkit-scrollbar-thumb,.adm-side::-webkit-scrollbar-thumb,.adm-main::-webkit-scrollbar-thumb,.care-desk-log::-webkit-scrollbar-thumb,.adm-table-wrap::-webkit-scrollbar-thumb{background:#2b2b2b;border-radius:99px}
+#adm::-webkit-scrollbar-thumb:hover,.adm-side::-webkit-scrollbar-thumb:hover,.adm-main::-webkit-scrollbar-thumb:hover{background:#444}
+.adm-zip-shell{display:flex;min-height:100vh;width:100%;background:#0b0b0b;color:#fff;overflow-x:clip;position:relative}
+.adm-mob-bar{display:none}
+.adm-mob-backdrop{display:none}
+.adm-side{width:260px;flex:none;background:#101010;border-right:1px solid #1f1f1f;padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:20}
 .adm-side-brand{display:flex;align-items:center;gap:10px;padding:0 10px 16px}
 .adm-side-brand img{height:24px;width:auto;display:block}
 .adm-side-nav{display:flex;flex-direction:column;gap:4px;flex:1}
-.adm-side-btn{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:500;color:#bdbdbd;background:transparent;border:1px solid transparent;text-align:left;width:100%;transition:.15s}
+.adm-side-btn{display:flex;gap:12px;align-items:center;min-height:42px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:500;color:#bdbdbd;background:transparent;border:1px solid transparent;text-align:left;width:100%;transition:.15s}
 .adm-side-btn svg{flex:none;color:#8d8d8d}
 .adm-side-btn:hover{color:#fff;background:#171717}
 .adm-side-btn[aria-current=true]{color:#fff;font-weight:700;background:#241709;border-color:#5a3a1a}
@@ -860,28 +867,70 @@ body[data-page=co] header{display:flex!important}
 .adm-side-link{background:none;border:0;color:#9a9a9a;font-size:13.5px;font-weight:500;text-align:left;padding:8px 12px;border-radius:10px;cursor:pointer}
 .adm-side-link:hover{color:#fff;background:#171717}
 .adm-side-link.out:hover{color:#ff8f8f}
-.adm-main{flex:1;min-width:0;padding:32px 36px 64px;overflow-x:hidden}
-.adm-main .a-pg{max-width:1200px;margin:0 auto;padding:0!important}
-.adm-main .a-ttl{margin-bottom:24px!important}
-.adm-main .a-ttl h1{font-size:clamp(26px,3vw,32px)!important;letter-spacing:-.035em}
+.adm-main{flex:1;min-width:0;max-width:calc(100% - 260px);padding:28px 32px 64px;overflow-x:hidden}
+.adm-main .a-pg{max-width:1180px;margin:0 auto;padding:0!important;width:100%}
+.adm-main .a-pg *{min-width:0}
+.adm-main .a-ttl{margin-bottom:24px!important;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.adm-main .a-ttl h1{font-size:clamp(24px,3vw,32px)!important;letter-spacing:-.035em}
 .adm-main .a-k,.adm-main .a-pn,.adm-main .a-sec{background:#141414!important;border:1px solid #262626!important;border-radius:18px!important}
 .adm-main .a-pn h3,.adm-main .a-sec h3{font-size:16px;font-weight:700;margin:0 0 14px;color:#fff}
 .adm-zrow{margin-bottom:14px}.adm-zrow:last-child{margin-bottom:0}
 .adm-zrow-t{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:6px;color:#ececec}
 .adm-zrow-t span:last-child{color:#9a9a9a;white-space:nowrap}
 .adm-act-pn{padding:22px!important}
-.adm-act-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #232323;font-size:14px}
+.adm-act-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #232323;font-size:14px;flex-wrap:wrap}
 .adm-act-row:first-of-type{border-top:0}
 .adm-dot{width:8px;height:8px;border-radius:50%;background:#ff7a00;flex:none}
-.adm-act-txt{flex:1;min-width:0;color:#e5e5e5}
-.adm-act-row small{color:#8d8d8d;font-size:12.5px;white-space:nowrap}
+.adm-act-txt{flex:1;min-width:180px;color:#e5e5e5}
+.adm-act-row small{color:#8d8d8d;font-size:12.5px}
 .adm-act-row strong{color:#fff;font-weight:700;white-space:nowrap}
+.adm-flow-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#ff7a00;font-weight:600}
+.adm-table-wrap{overflow-x:auto;border-radius:18px}
 .adm-pv-hi{display:flex;gap:14px;align-items:center;border:1px solid #ff7a00;background:#241709;border-radius:14px;padding:12px}
 .adm-pv-hi b{display:block;font-size:15px;color:#fff}
 .adm-pv-hi small{display:block;font-size:13px;color:#9a9a9a;margin-top:4px}
 .a-dz{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px dashed #3a3a3a!important;border-radius:14px!important;background:#101010!important;padding:24px!important}
 .a-dz svg{color:#ff7a00}
-@media(max-width:960px){.adm-zip-shell{flex-direction:column}.adm-side{width:100%;height:auto;position:static;border-right:0;border-bottom:1px solid #1f1f1f}.adm-side-nav{flex-direction:row;flex-wrap:wrap}.adm-side-btn{width:auto}.adm-side-sec{width:100%}.adm-main{padding:20px 16px 48px}}
+.care-desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.care-desk-chat{background:#141414;border:1px solid #262626;border-radius:20px;display:flex;flex-direction:column;min-height:600px;overflow:hidden}
+.care-desk-head{padding:18px 22px;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.care-desk-log{flex:1;padding:20px 22px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;max-height:460px}
+.care-desk-msg{display:flex;gap:12px;align-items:flex-start}
+.care-desk-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;font-size:13px}
+.care-desk-av.cust{background:#ff7a00;color:#111}
+.care-desk-av.ai{background:linear-gradient(135deg,#ffb000,#ff5a00);color:#111}
+.care-desk-av.team{background:#242424;border:1.5px solid #ff7a00;color:#ff7a00}
+.care-desk-av.int{background:#1b1409;border:1px solid #5a3a1a;color:#ff7a00}
+.care-desk-b{flex:1;min-width:0}
+.care-desk-meta{font-size:12px;color:#8d8d8d;margin-bottom:4px}
+.care-desk-meta b{color:#e6e6e6}
+.care-desk-b p,.care-desk-note p{margin:0;font-size:14px;line-height:1.6;color:#e6e6e6}
+.care-desk-note{flex:1;min-width:0;background:#1b1409;border:1px dashed #6b3d12;border-radius:14px;padding:12px 16px}
+.care-desk-note .care-desk-meta b{color:#ff7a00}
+.care-desk-note p{color:#e6c9a6}
+.care-desk-form{padding:14px 22px 18px;border-top:1px solid #222}
+.care-desk-compose{display:flex;gap:10px;align-items:flex-end;background:#0e0e0e;border:1px solid #2e2e2e;border-radius:14px;padding:10px 12px}
+.care-desk-compose.internal{border-color:#6b3d12;background:#17110a}
+.care-desk-compose textarea{flex:1;background:transparent;border:0;color:#fff;font:inherit;font-size:14px;resize:none;outline:0}
+.care-desk-side{display:flex;flex-direction:column;gap:14px}
+.care-kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:7px 0;border-top:1px solid #222}
+.care-kv:first-of-type{border-top:0}
+.care-kv span{color:#9a9a9a}
+.care-kv b{text-align:right;color:#fff;font-weight:600}
+@media(max-width:1120px){.care-desk{grid-template-columns:1fr}.adm-main .a-cols,.adm-main .a-2c{grid-template-columns:1fr!important}}
+@media(max-width:960px){
+  .adm-zip-shell{flex-direction:column}
+  .adm-mob-bar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:25;background:#101010;border-bottom:1px solid #1f1f1f;padding:12px 16px;width:100%}
+  .adm-mob-bar img{height:20px;width:auto}
+  .adm-mob-bar span{font-size:14px;font-weight:700;color:#fff;margin-left:auto}
+  .adm-mob-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:28}
+  .adm-side{position:fixed;top:0;left:0;bottom:0;width:270px;max-width:84vw;height:100vh;z-index:30;transform:translateX(-100%);transition:transform .2s ease}
+  .adm-side.open{transform:translateX(0)}
+  .adm-main{max-width:100%;width:100%;padding:20px 16px 56px}
+  .adm-main .a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .adm-main .g2{grid-template-columns:1fr!important}
+}
+@media(max-width:520px){.adm-main .a-kpis{grid-template-columns:1fr!important}}
 </style>
 </head>
 <body class="auth" data-page="home">
@@ -913,11 +962,11 @@ body[data-page=co] header{display:flex!important}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="/marketplace/core/catalog.js?v=20261246"></script>
-<script src="/marketplace/features/membership.js?v=20261247"></script>
+<script src="/marketplace/features/membership.js?v=20261250"></script>
 <script src="/marketplace/features/experience.js?v=20261247"></script>
 <script src="/marketplace/core/shell.js?v=20261248"></script>
-<script src="/marketplace/features/experts.js?v=20261247"></script>
-<script src="/marketplace/features/admin.js?v=20261249"></script>
-<script src="/marketplace/features/care.js?v=20261249"></script>
+<script src="/marketplace/features/experts.js?v=20261250"></script>
+<script src="/marketplace/features/admin.js?v=20261250"></script>
+<script src="/marketplace/features/care.js?v=20261250"></script>
 </body>
 </html>

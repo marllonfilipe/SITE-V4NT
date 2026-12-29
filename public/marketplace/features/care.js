@@ -231,21 +231,77 @@
       body = `<div class="pn" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Sem responsável (${unassigned.length})</h3><small class="care-muted">Distribui igualmente entre os atendentes online.</small></div><button class="btn p sm" data-care-distribute>Distribuir automaticamente</button></div></div>
       <div class="care-team-grid">${state.team.map((m) => { const active = state.adminQueue.filter((t) => t.assignedTo === m.name && !["resolved", "closed"].includes(t.status)).length; const solved = state.adminQueue.filter((t) => t.assignedTo === m.name && ["resolved", "closed"].includes(t.status)).length; return `<div class="pn"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(m.name)}</b><span class="tag g">Online</span></div><div style="display:flex;gap:16px"><div><b style="font-size:22px">${active}</b><small style="display:block;color:var(--steel)">Em andamento</small></div><div><b style="font-size:22px">${solved}</b><small style="display:block;color:var(--steel)">Resolvidos</small></div></div></div>`; }).join("")}</div>`;
     }
+    if (state.adminTab === "desk" && state.adminTicketDetail) {
+      const tk = state.adminTicketDetail.ticket || {}, msgs = state.adminTicketDetail.messages || [];
+      const backSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`;
+      const lockSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+      const isInt = state.adminReplyMode === "internal";
+      main.innerHTML = `<div class="a-pg"><div class="care-desk">
+        <div class="care-desk-chat">
+          <div class="care-desk-head">
+            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0">
+              <button class="p-back" data-care-atab="queue" aria-label="Voltar à fila">${backSvg}</button>
+              <div style="min-width:0">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:#ff7a00;font-size:13px">${esc(tk.protocol || "VC")}</b><span class="tag g">${esc(statusLabel[tk.status] || tk.status || "Em atendimento")}</span><span class="tag ${tk.priority === "high" || tk.priority === "urgent" ? "r" : "m"}">${esc((tk.priority || "normal").toUpperCase())}</span></div>
+                <h2 style="margin:6px 0 0;font-size:20px;letter-spacing:-.02em">${esc(tk.subject || "Atendimento")}</h2>
+              </div>
+            </div>
+            <div class="btns">
+              <button class="btn p sm" data-care-desk-claim="${esc(tk.id)}">Assumir</button>
+              <button class="btn s sm" data-care-desk-resolve="${esc(tk.id)}">Resolver</button>
+            </div>
+          </div>
+          <div class="care-desk-log">${msgs.map((m) => {
+            if (m.internal) return `<div class="care-desk-msg internal"><span class="care-desk-av int">${lockSvg}</span><div class="care-desk-note"><div class="care-desk-meta"><b>Nota interna · invisível ao cliente</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
+            const isCust = m.authorRole === "customer", isAi = m.authorRole === "ai";
+            const label = isCust ? (tk.customerName || "Cliente") : isAi ? "Assistente IA" : "Equipe VANT Care";
+            const av = isCust ? (typeof userAvatarHtml === "function" ? userAvatarHtml(15) : "C") : isAi ? (typeof vantIcon === "function" ? vantIcon("mentor-ia", 15) : "IA") : (typeof vantIcon === "function" ? vantIcon("care", 15) : "E");
+            return `<div class="care-desk-msg"><span class="care-desk-av ${isCust ? "cust" : isAi ? "ai" : "team"}">${av}</span><div class="care-desk-b"><div class="care-desk-meta"><b>${esc(label)}</b> · ${fmt(m.createdAt)}</div><p>${esc(m.body)}</p></div></div>`;
+          }).join("") || `<p class="care-muted">Nenhuma mensagem registrada neste chamado.</p>`}</div>
+          <form class="care-desk-form" id="care-desk-form">
+            <div class="cat-chips" style="margin-bottom:10px">
+              <button type="button" class="chip" data-care-rmode="reply" aria-pressed="${!isInt}">Responder ao cliente</button>
+              <button type="button" class="chip" data-care-rmode="internal" aria-pressed="${isInt}">${lockSvg} Nota interna</button>
+            </div>
+            <div class="care-desk-compose ${isInt ? "internal" : ""}">
+              <textarea id="care-desk-input" rows="2" maxlength="2000" placeholder="${isInt ? "Escreva uma nota interna (invisível ao cliente)…" : "Escreva a resposta. O cliente verá esta mensagem…"}"></textarea>
+              <button class="btn p sm" type="submit">Enviar</button>
+            </div>
+          </form>
+        </div>
+        <aside class="care-desk-side">
+          <div class="pn"><span class="tag">CLIENTE</span><div class="care-kv"><span>Nome</span><b>${esc(tk.customerName || user?.name || "Aluno VANT")}</b></div><div class="care-kv"><span>E-mail</span><b>${esc(tk.customerEmail || user?.email || "—")}</b></div><div class="care-kv"><span>Categoria</span><b>${esc(tk.category || "geral")}</b></div></div>
+          <div class="pn"><span class="tag">RESUMO DA IA</span><p style="margin:6px 0 0;font-size:13.5px;color:#cfcfcf;line-height:1.55">${esc(tk.description || "Triagem concluída pela IA. Verifique pedido, pagamento e acesso do aluno.")}</p></div>
+          <div class="pn"><span class="tag">PRODUTO E PAGAMENTO</span><div class="care-kv"><span>Pedido</span><b>${esc(tk.orderId || "Não informado")}</b></div><div class="care-kv"><span>Status</span><b>${esc(statusLabel[tk.status] || tk.status || "Aberto")}</b></div><button class="btn s sm" style="margin-top:8px;width:100%" data-care-desk-grant="${esc(tk.id)}">Liberar acesso manual</button></div>
+          <div class="pn"><span class="tag">GESTÃO DO CHAMADO</span>
+            <label class="fld" style="margin-top:8px">Status<select id="care-desk-status">${Object.entries(statusLabel).map(([k, l]) => `<option value="${k}" ${tk.status === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+            <label class="fld">Responsável<select id="care-desk-assignee"><option value="">Sem responsável</option>${state.team.map((m) => `<option value="${esc(m.name)}" ${tk.assignedTo === m.name ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>
+          </div>
+        </aside>
+      </div></div>`;
+      return;
+    }
     main.innerHTML = `<div class="a-pg"><div class="a-ttl"><div><span class="tag">VANT CARE — ATENDIMENTO</span><h1 style="margin:8px 0 4px">Central administrativa</h1><p>Indicadores reais, fila unificada, reembolsos e distribuição de equipe.</p></div></div>${nav}${body}</div>`;
   }
 
   async function openAdminTicket(id) {
     const detail = await apiGetTicket(id); if (!detail) return;
-    const main = document.querySelector("#adm");
-    main.insertAdjacentHTML("beforeend", `<div class="ov on" id="care-admin-modal"><div class="modal" style="padding:24px;max-width:720px;position:relative"><button class="x" data-care-close>×</button><span class="tag m">${esc(detail.ticket.protocol)}</span><h2 style="margin:8px 0 4px">${esc(detail.ticket.subject)}</h2><p class="care-muted">${esc(detail.ticket.description)}</p><div class="support-log" style="max-height:280px;margin:12px 0">${(detail.messages || []).map((m) => `<div class="support-msg ${m.internal ? "system" : m.authorRole === "customer" ? "me" : ""}"><div><b>${esc(m.authorRole)}${m.internal ? " (nota interna)" : ""}</b><p>${esc(m.body)}</p><small>${fmt(m.createdAt)}</small></div></div>`).join("")}</div><form id="care-admin-message" style="display:grid;gap:10px"><textarea id="care-admin-body" rows="3" placeholder="Responder ao cliente" style="background:#101010;border:1px solid var(--border-strong);border-radius:10px;padding:10px;color:#fff;font:inherit"></textarea><label class="care-muted"><input id="care-admin-internal" type="checkbox"> Nota interna (invisível para o cliente)</label><button class="btn p sm">Enviar</button></form></div></div>`);
-    main.querySelector("#care-admin-message").addEventListener("submit", async (event) => {
-      event.preventDefault(); const body = main.querySelector("#care-admin-body").value.trim(); if (!body) return;
-      try { await apiSendMessage(id, body, main.querySelector("#care-admin-internal").checked); main.querySelector("#care-admin-modal")?.remove(); await renderAdmin(); } catch (error) { toast(error?.message || "Não foi possível responder."); }
-    });
+    state.adminTicketId = id;
+    state.adminTicketDetail = detail;
+    state.adminReplyMode = state.adminReplyMode || "reply";
+    state.adminTab = "desk";
+    await renderAdmin();
+  }
+
+  function updateLocalTicket(id, patch) {
+    if (!localMode()) return;
+    const store = loadLocalStore();
+    const tk = store.tickets.find((x) => x.id === id);
+    if (tk) { Object.assign(tk, patch, { updatedAt: new Date().toISOString() }); saveLocalStore(store); }
   }
 
   document.addEventListener("click", (event) => {
-    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute]");
+    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute],[data-care-rmode],[data-care-desk-claim],[data-care-desk-resolve],[data-care-desk-grant]");
     if (!t) return;
     if (t.dataset.careView) { state.view = t.dataset.careView; if (state.view === "home") { state.current = null; state.detail = null; } render(); }
     else if (t.dataset.careQuick) { const d = document.querySelector("#care-description"), s = document.querySelector("#care-subject"); if (s) s.value = t.dataset.careQuick; if (d) { d.value = t.dataset.careQuick; d.focus(); } }
@@ -259,6 +315,10 @@
     else if (t.hasAttribute("data-rf-submit")) { if (!state.refundOrderId || !state.refundDesc.trim()) return toast("Selecione um pedido e descreva o motivo."); void apiCreateRefund({ orderId: state.refundOrderId, reason: state.refundReason, description: state.refundDesc.trim() }).then(() => { state.refundStep = 1; state.refundDesc = ""; state.view = "home"; return loadCustomer(); }).then(() => { render(); toast("Solicitação de reembolso registrada."); }).catch((e) => toast(e?.message || "Erro ao solicitar reembolso.")); }
     else if (t.dataset.careAtab) { state.adminTab = t.dataset.careAtab; void renderAdmin(); }
     else if (t.dataset.careRfil) { state.adminRefundFilter = t.dataset.careRfil; void renderAdmin(); }
+    else if (t.dataset.careRmode) { state.adminReplyMode = t.dataset.careRmode; void renderAdmin(); }
+    else if (t.dataset.careDeskClaim) { updateLocalTicket(t.dataset.careDeskClaim, { assignedTo: typeof adminName === "function" ? adminName() : "Equipe VANT", status: "human" }); void openAdminTicket(t.dataset.careDeskClaim); toast("Chamado assumido por você."); }
+    else if (t.dataset.careDeskResolve) { updateLocalTicket(t.dataset.careDeskResolve, { status: "resolved" }); void openAdminTicket(t.dataset.careDeskResolve); toast("Chamado marcado como resolvido."); }
+    else if (t.dataset.careDeskGrant) { if (typeof M !== "undefined" && M[0]) own.add(M[0].id); updateLocalTicket(t.dataset.careDeskGrant, { status: "resolved" }); void apiSendMessage(t.dataset.careDeskGrant, "Acesso liberado manualmente pela equipe VANT Care.", true).then(() => openAdminTicket(t.dataset.careDeskGrant)); toast("Acesso liberado e registrado em nota interna."); }
     else if (t.hasAttribute("data-care-export")) exportQueueCsv();
     else if (t.hasAttribute("data-care-internal-new")) {
       const adm = document.querySelector("#adm"); if (!adm) return;
@@ -282,8 +342,17 @@
     if (event.target.id === "care-ast") { state.adminStatus = event.target.value; void renderAdmin(); }
     else if (event.target.id === "care-acat") { state.adminCategory = event.target.value; void renderAdmin(); }
     else if (event.target.id === "care-aref") { state.adminOnlyRefund = event.target.checked; void renderAdmin(); }
+    else if (event.target.id === "care-desk-status" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { status: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Status atualizado."); }
+    else if (event.target.id === "care-desk-assignee" && state.adminTicketId) { updateLocalTicket(state.adminTicketId, { assignedTo: event.target.value }); void openAdminTicket(state.adminTicketId); toast("Responsável atualizado."); }
   });
   document.addEventListener("submit", async (event) => {
+    if (event.target.id === "care-desk-form" && state.adminTicketId) {
+      event.preventDefault();
+      const input = document.querySelector("#care-desk-input"), body = input?.value.trim();
+      if (!body) return;
+      try { await apiSendMessage(state.adminTicketId, body, state.adminReplyMode === "internal"); await openAdminTicket(state.adminTicketId); toast(state.adminReplyMode === "internal" ? "Nota interna adicionada." : "Resposta enviada ao cliente."); } catch (err) { toast(err?.message || "Não foi possível enviar."); }
+      return;
+    }
     if (event.target.id === "care-message-form") {
       event.preventDefault(); const input = document.querySelector("#care-message"), text = input?.value.trim(); if (!text || !state.current) return;
       input.disabled = true; try { await apiSendMessage(state.current, text, false); await loadCustomer(); render(); } catch (e) { toast(e?.message || "Não foi possível enviar."); input.disabled = false; }

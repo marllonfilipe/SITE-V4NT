@@ -6,7 +6,7 @@
     tickets: [], refunds: [], orders: [], current: null, detail: null,
     category: "outros", view: "home", ticketFilter: "all",
     refundStep: 1, refundOrderId: "", refundReason: "Cobrança duplicada", refundDesc: "",
-    adminTab: "dashboard", adminSearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
+    adminTab: "desk", adminSearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
     adminQueue: [], adminRefunds: [], team: [
       { id: "equipe-1", name: "Equipe 1", status: "online" },
       { id: "equipe-2", name: "Equipe 2", status: "online" },
@@ -200,7 +200,7 @@
     try {
       [state.adminQueue, state.adminRefunds] = localMode() ? [loadLocalStore().tickets, loadLocalStore().refunds] : await Promise.all([dataAdapter.loadAdminSupportQueue(), dataAdapter.listRefundRequests()]);
     } catch (error) { main.innerHTML = `<div class="a-pg"><div class="state-card"><h2>VANT Care — Atendimento</h2><p>${esc(error?.message || "Não foi possível carregar a fila.")}</p></div></div>`; return; }
-    const nav = `<div class="care-admin-nav">${[["dashboard", "Dashboard"], ["queue", "Fila"], ["refunds", "Reembolsos"], ["team", "Equipe e atribuição"]].map(([k, l]) => `<button class="chip" data-care-atab="${k}" aria-pressed="${state.adminTab === k}">${l}</button>`).join("")}<button class="btn s sm" style="margin-left:auto" data-care-export>Exportar CSV</button></div>`;
+    const nav = `<div class="care-admin-nav">${[["desk", "Chat de atendimento"], ["queue", "Fila"], ["refunds", "Reembolsos"], ["team", "Equipe e atribuição"]].map(([k, l]) => `<button class="chip" data-care-atab="${k}" aria-pressed="${state.adminTab === k}">${l}</button>`).join("")}<button class="btn s sm" style="margin-left:auto" data-care-export>Exportar CSV</button></div>`;
     let body = "";
     if (state.adminTab === "dashboard") {
       const open = state.adminQueue.filter((t) => !["resolved", "closed"].includes(t.status)).length;

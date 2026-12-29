@@ -58,13 +58,16 @@ export async function syncAdminStateToCollections({ db, FieldValue, state, actor
     for (const plan of state.subscriptionPlans.slice(0, 40)) {
       const id = clean(plan?.id, 60);
       if (!safeId(id)) continue;
+      const courseIds = Array.isArray(plan.courseIds) ? plan.courseIds.map(Number).filter(Number.isFinite).slice(0, 50) : [];
+      const courseScope = ["all", "some", "none"].includes(plan.courseScope) ? plan.courseScope : (courseIds.length ? "some" : "none");
       batch.set(db.doc(`subscriptionPlans/${id}`), {
         id,
         kind: "academy",
         name: clean(plan.name, 60),
         price: Number(plan.price) || 0,
         priceCents: cents(plan.price),
-        courseIds: Array.isArray(plan.courseIds) ? plan.courseIds.map(Number).filter(Number.isFinite).slice(0, 50) : [],
+        courseScope,
+        courseIds: courseScope === "none" ? [] : courseIds,
         liveCredits: Math.max(0, Math.min(20, Math.round(Number(plan.liveCredits) || 0))),
         description: clean(plan.description, 240),
         features: Array.isArray(plan.features) ? plan.features.map((f) => clean(f, 160)).filter(Boolean).slice(0, 20) : [],

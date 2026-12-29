@@ -607,19 +607,21 @@ const SUBSCRIPTION_PLANS = {
 
 async function getSubscriptionPlan(planId) {
   const fallback = SUBSCRIPTION_PLANS[planId];
-  if (!fallback) return null;
   const snapshot = await db.doc(`subscriptionPlans/${planId}`).get();
-  if (!snapshot.exists) return fallback;
+  if (!snapshot.exists) return fallback ? { ...fallback, courseScope: "all" } : null;
   const value = snapshot.data();
-  if (value.active !== true) return null;
-  const courseIds = Array.isArray(value.courseIds) ? [...new Set(value.courseIds.map(String).filter(validId))].slice(0, 30) : [];
+  if (value.active !== true || value.kind === "mini_expert") return null;
+  const rawScope = String(value.courseScope || "");
+  const courseScope = ["all", "some", "none"].includes(rawScope) ? rawScope : (Array.isArray(value.courseIds) && value.courseIds.length ? "some" : "none");
+  const courseIds = courseScope === "none" ? [] : (Array.isArray(value.courseIds) ? [...new Set(value.courseIds.map(String).filter(validId))].slice(0, 50) : (fallback?.courseIds || []));
   const amount = Number(value.price), liveCredits = Number(value.liveCredits);
-  if (!courseIds.length || !Number.isFinite(amount) || amount <= 0 || amount > 100000) throw new HttpsError("failed-precondition", "Configuração do plano inválida.");
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) throw new HttpsError("failed-precondition", "Configuração do plano inválida.");
   return {
-    name: cleanText(value.name || fallback.name, 60),
+    name: cleanText(value.name || fallback?.name || planId, 60),
     amount: Math.round(amount * 100) / 100,
+    courseScope,
     courseIds,
-    liveCredits: Number.isFinite(liveCredits) ? Math.max(0, Math.min(20, Math.round(liveCredits))) : fallback.liveCredits,
+    liveCredits: Number.isFinite(liveCredits) ? Math.max(0, Math.min(20, Math.round(liveCredits))) : (fallback?.liveCredits || 0),
   };
 }
 
@@ -695,6 +697,7 @@ export const processMarketplaceSubscription = onCall({ region: REGION, enforceAp
     provider: "mercado_pago",
     planId,
     status: "active",
+    courseScope: plan.courseScope || "some",
     courseIds: plan.courseIds,
     liveCredits: plan.liveCredits,
     ...period,

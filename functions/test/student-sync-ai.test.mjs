@@ -150,3 +150,28 @@ test("catalog-sync espelha miniExpertPlans com expertIds vinculados e kind=mini_
   assert.equal(writes[0].data.kind, "mini_expert");
   assert.deepEqual(writes[0].data.expertIds, ["pipeline-strategist", "outbound-copilot"]);
 });
+
+test("planos suportam courseScope all/some/none no sync e reembolso retorna reviewNote", async () => {
+  const writes = [];
+  await syncAdminStateToCollections({
+    db: { doc: (path) => ({ path }), batch: () => ({ set: (ref, data) => writes.push({ path: ref.path, data }), commit: async () => {} }) },
+    FieldValue: { serverTimestamp: () => "TS" },
+    actorUid: "admin-1",
+    state: {
+      subscriptionPlans: [
+        { id: "sem-mentoria", name: "Só Comunidade", price: 99, courseScope: "none", courseIds: [1, 2], active: true },
+        { id: "todas", name: "Full", price: 599, courseScope: "all", courseIds: [1, 2, 3], active: true },
+        { id: "parcial", name: "Seleção", price: 299, courseScope: "some", courseIds: [1, 3], active: true },
+      ],
+    },
+  });
+  assert.equal(writes[0].data.courseScope, "none");
+  assert.deepEqual(writes[0].data.courseIds, []);
+  assert.equal(writes[1].data.courseScope, "all");
+  assert.equal(writes[2].data.courseScope, "some");
+  assert.deepEqual(writes[2].data.courseIds, [1, 3]);
+
+  const supportSrc = await readFile(new URL("../domains/support.js", import.meta.url), "utf8");
+  assert.match(supportSrc, /reviewNote: note/);
+  assert.match(supportSrc, /history: FieldValue\.arrayUnion/);
+});

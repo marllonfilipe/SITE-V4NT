@@ -530,8 +530,8 @@
         return result.data;
       },
       async processSubscription(input) {
-        const planId = cleanText(input?.planId, 20);
-        if (!["essential", "professional", "corporate", "elite"].includes(planId)) throw new Error("Plano de assinatura inválido.");
+        const planId = cleanText(input?.planId, 40);
+        if (!/^[a-z0-9_-]{2,40}$/i.test(planId)) throw new Error("Plano de assinatura inválido.");
         const { functions, functionsSdk } = await services();
         const token = cleanText(input?.formData?.token, 600);
         const paymentMethodId = cleanText(input?.formData?.payment_method_id, 40);

@@ -6,7 +6,7 @@
     tickets: [], refunds: [], orders: [], current: null, detail: null,
     category: "outros", view: "home", ticketFilter: "all",
     refundStep: 1, refundOrderId: "", refundReason: "Cobrança duplicada", refundDesc: "",
-    adminTab: "desk", adminSearch: "", historyId: "", historyDetail: null, historySearch: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
+    adminTab: "desk", adminSearch: "", historyId: "", historyDetail: null, historySearch: "", refundModalId: "", adminStatus: "all", adminCategory: "all", adminOnlyRefund: false, adminRefundFilter: "pending",
     adminQueue: [], adminRefunds: [], team: [
       { id: "equipe-1", name: "Equipe 1", status: "online" },
       { id: "equipe-2", name: "Equipe 2", status: "online" },
@@ -226,8 +226,19 @@
       const f = state.adminRefundFilter, q = state.adminSearch.trim().toLowerCase();
       const list = state.adminRefunds.filter((r) => (f === "all" ? true : f === "pending" ? ["requested", "more_info", "processing", "failed"].includes(r.status) : f === "approved" ? ["approved", "confirmed"].includes(r.status) : r.status === "denied") && (!q || `${r.orderId} ${r.reason} ${r.status}`.toLowerCase().includes(q)));
       const srchSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+      const selRef = state.refundModalId ? state.adminRefunds.find((x) => x.id === state.refundModalId) : null;
+      const rfModal = selRef ? `<div class="care-overlay" data-care-rf-close style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.76);display:grid;place-items:center;padding:18px"><div class="modal" style="background:#141414;border:1px solid #2b2b2b;border-radius:20px;max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;position:relative"><button class="x" data-care-rf-close aria-label="Fechar">✕</button>
+        <span class="tag">DETALHES DO REEMBOLSO</span><h2 style="margin:6px 0 2px">Pedido ${esc(selRef.orderId || selRef.id)}</h2><p style="margin:0 0 14px;color:#8d8d8d;font-size:13px">${esc(refundLabel[selRef.status] || selRef.status)} · Solicitado em ${fmt(selRef.createdAt)}</p>
+        <div class="g2" style="margin-bottom:12px"><div class="care-kv"><span>Aluno</span><b>${esc(selRef.customerName || selRef.customerEmail || "Aluno")}</b></div><div class="care-kv"><span>Tipo / Motivo</span><b>${esc(selRef.reason || "Não informado")}</b></div><div class="care-kv"><span>Valor</span><b>${selRef.amountCents ? `R$ ${(selRef.amountCents / 100).toFixed(2).replace(".", ",")}` : "Conforme pedido"}</b></div><div class="care-kv"><span>Status atual</span><b>${esc(refundLabel[selRef.status] || selRef.status)}</b></div></div>
+        <div class="pn" style="margin-bottom:12px"><span class="tag">RELATO DO ALUNO</span><p style="margin:8px 0 0;color:#e6e6e6;line-height:1.6;white-space:pre-wrap">${esc(selRef.description || "Sem descrição adicional informada.")}</p></div>
+        ${selRef.reviewNote ? `<div class="pn" style="margin-bottom:12px;border-color:#5a3a1a"><span class="tag g">ÚLTIMA DEVOLUTIVA</span><p style="margin:8px 0 0;color:#e6e6e6;line-height:1.5">${esc(selRef.reviewNote)}</p></div>` : ""}
+        <label class="fld">Devolutiva comentada da equipe<textarea id="care-rf-note" rows="3" maxlength="2000" placeholder="Explique o motivo da aprovação, recusa ou quais informações complementares precisa do aluno…">${esc(selRef.reviewNote || "")}</textarea></label>
+        <div class="btns" style="justify-content:space-between;flex-wrap:wrap;margin-top:10px">
+          <div class="btns"><button type="button" class="btn s sm" data-care-refund-decision="${esc(selRef.id)}" data-care-refund-status="more_info" data-care-from-modal="1">Pedir mais info</button><button type="button" class="btn s sm" style="color:#ff8a8a;border-color:#5a2222" data-care-refund-decision="${esc(selRef.id)}" data-care-refund-status="denied" data-care-from-modal="1">Recusar</button></div>
+          <div class="btns">${selRef.status === "approved" ? `<button type="button" class="btn p sm" data-care-refund-execute="${esc(selRef.id)}">Executar reembolso</button>` : `<button type="button" class="btn p sm" data-care-refund-decision="${esc(selRef.id)}" data-care-refund-status="approved" data-care-from-modal="1">Aprovar reembolso</button>`}</div>
+        </div></div></div>` : "";
       body = `<div class="cat-chips" style="margin-bottom:14px">${[["pending", "Pendentes"], ["approved", "Aprovados"], ["denied", "Recusados"], ["all", "Todos"]].map(([k, l]) => `<button class="chip" data-care-rfil="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><div style="margin-bottom:14px"><label class="adm-srch">${srchSvg}<input id="care-aq" type="search" placeholder="Buscar por pedido ou motivo…" value="${esc(state.adminSearch)}" aria-label="Buscar reembolsos"></label></div>
-      <div class="pn care-table-wrap" style="padding:0"><table class="care-table"><thead><tr><th>Pedido</th><th>Motivo</th><th>Status</th><th>Ações</th></tr></thead><tbody>${list.map((r) => `<tr><td><b>${esc(r.orderId)}</b></td><td>${esc(r.reason)}</td><td><span class="tag m">${esc(refundLabel[r.status] || r.status)}</span></td><td><div class="btns">${["requested", "more_info"].includes(r.status) ? `<button class="btn s sm" data-care-refund-decision="${esc(r.id)}" data-care-refund-status="denied">Recusar</button><button class="btn p sm" data-care-refund-decision="${esc(r.id)}" data-care-refund-status="approved">Aprovar</button>` : ""}${r.status === "approved" ? `<button class="btn p sm" data-care-refund-execute="${esc(r.id)}">Executar reembolso</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="4" class="care-muted">Nenhuma solicitação neste filtro.</td></tr>`}</tbody></table></div>`;
+      <div class="pn care-table-wrap" style="padding:0"><table class="care-table"><thead><tr><th>Pedido</th><th>Motivo</th><th>Status</th><th>Ações</th></tr></thead><tbody>${list.map((r) => `<tr><td><button class="lk" style="text-align:left;font-weight:700;color:#fff" data-care-refund-modal="${esc(r.id)}">${esc(r.orderId)}</button>${r.customerName ? `<small style="display:block;color:#8d8d8d">${esc(r.customerName)}</small>` : ""}</td><td>${esc(r.reason)}${r.reviewNote ? `<small style="display:block;color:#8d8d8d">Devolutiva: ${esc(r.reviewNote.slice(0, 60))}${r.reviewNote.length > 60 ? "…" : ""}</small>` : ""}</td><td><span class="tag m">${esc(refundLabel[r.status] || r.status)}</span></td><td><div class="btns"><button class="btn p sm" data-care-refund-modal="${esc(r.id)}">Ver detalhes</button>${r.status === "approved" ? `<button class="btn s sm" data-care-refund-execute="${esc(r.id)}">Executar</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="4" class="care-muted">Nenhuma solicitação neste filtro.</td></tr>`}</tbody></table></div>${rfModal}`;
     } else {
       const unassigned = state.adminQueue.filter((t) => !t.assignedTo && !["resolved", "closed"].includes(t.status));
       body = `<div class="pn" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Sem responsável (${unassigned.length})</h3><small class="care-muted">Distribui igualmente entre os atendentes online.</small></div><button class="btn p sm" data-care-distribute>Distribuir automaticamente</button></div></div>
@@ -351,7 +362,7 @@
   }
 
   document.addEventListener("click", (event) => {
-    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute],[data-care-rmode],[data-care-desk-claim],[data-care-desk-resolve],[data-care-desk-close],[data-care-hview],[data-care-hclose],[data-care-desk-grant]");
+    const t = event.target.closest("[data-care-view],[data-care-ticket],[data-care-category],[data-care-quick],[data-care-tfilter],[data-care-handoff],[data-rf-order],[data-rf-reason],[data-rf-step],[data-rf-submit],[data-care-atab],[data-care-rfil],[data-care-export],[data-care-distribute],[data-care-internal-new],[data-care-admin-ticket],[data-care-close],[data-care-refund-decision],[data-care-refund-execute],[data-care-refund-modal],[data-care-rf-close],[data-care-rmode],[data-care-desk-claim],[data-care-desk-resolve],[data-care-desk-close],[data-care-hview],[data-care-hclose],[data-care-desk-grant]");
     if (!t) return;
     if (t.dataset.careView) { state.view = t.dataset.careView; if (state.view === "home") { state.current = null; state.detail = null; } render(); }
     else if (t.dataset.careQuick) { const d = document.querySelector("#care-description"), s = document.querySelector("#care-subject"); if (s) s.value = t.dataset.careQuick; if (d) { d.value = t.dataset.careQuick; d.focus(); } }
@@ -390,7 +401,20 @@
     }
     else if (t.dataset.careAdminTicket) void openAdminTicket(t.dataset.careAdminTicket);
     else if (t.hasAttribute("data-care-close")) t.closest("#care-admin-modal")?.remove();
-    else if (t.dataset.careRefundDecision) void dataAdapter.decideRefundRequest({ refundId: t.dataset.careRefundDecision, status: t.dataset.careRefundStatus, note: "Decisão registrada no painel VANT Care." }).then(renderAdmin).catch((e) => toast(e?.message || "Não foi possível registrar a decisão."));
+    else if (t.dataset.careRefundModal) { state.refundModalId = t.dataset.careRefundModal; void renderAdmin(); }
+    else if (t.hasAttribute("data-care-rf-close")) { if (event.target.closest(".modal") && !event.target.closest(".x")) return; state.refundModalId = ""; void renderAdmin(); }
+    else if (t.dataset.careRefundDecision) {
+      const noteEl = document.querySelector("#care-rf-note");
+      const note = (noteEl ? noteEl.value.trim() : "") || "Decisão registrada no painel VANT Care.";
+      const status = t.dataset.careRefundStatus;
+      if (localMode()) {
+        const store = loadLocalStore(), rf = store.refunds.find((x) => x.id === t.dataset.careRefundDecision);
+        if (rf) { rf.status = status; rf.reviewNote = note; rf.reviewedAt = new Date().toISOString(); rf.updatedAt = new Date().toISOString(); rf.history = [...(rf.history || []), { status, note, at: rf.reviewedAt }]; saveLocalStore(store); }
+        state.refundModalId = ""; void renderAdmin(); toast("Devolutiva registrada no pedido de reembolso.");
+      } else {
+        void dataAdapter.decideRefundRequest({ refundId: t.dataset.careRefundDecision, status, note }).then(() => { state.refundModalId = ""; toast("Devolutiva registrada no pedido de reembolso."); return renderAdmin(); }).catch((e) => toast(e?.message || "Não foi possível registrar a decisão."));
+      }
+    }
     else if (t.dataset.careRefundExecute) void dataAdapter.executeRefundRequest(t.dataset.careRefundExecute).then(renderAdmin).catch((e) => toast(e?.message || "O provedor não confirmou o reembolso."));
   });
   document.addEventListener("input", (event) => { if (event.target.id === "care-aq") { state.adminSearch = event.target.value; void renderAdmin(); } else if (event.target.id === "care-hq") { state.historySearch = event.target.value; void renderAdmin().then(() => { const i = document.querySelector("#care-hq"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); } });

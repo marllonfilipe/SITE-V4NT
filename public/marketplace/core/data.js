@@ -122,7 +122,7 @@
         throw new Error("O pagamento está temporariamente indisponível.");
       },
       async processSubscription({ planId }) {
-        if (!["essential", "professional", "corporate", "elite"].includes(planId)) throw new Error("Plano de assinatura inválido.");
+        if (!/^[a-z0-9_-]{2,40}$/i.test(String(planId || ""))) throw new Error("Plano de assinatura inválido.");
         return {
           subscriptionId: `local_${Date.now().toString(36)}`,
           planId,

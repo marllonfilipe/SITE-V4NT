@@ -71,8 +71,9 @@ export function createSecurityService({ db, auth, HttpsError, Timestamp, adminRe
     if (enrollment.exists && enrollment.data()?.active !== false) return true;
     const plan = subscription.data();
     const expiry = plan?.expiresAt?.toMillis?.() || 0;
-    return subscription.exists && plan.status === "active" && expiry > Date.now()
-      && Array.isArray(plan.courseIds) && plan.courseIds.map(String).includes(String(courseId));
+    if (!subscription.exists || plan.status !== "active" || expiry <= Date.now()) return false;
+    if (plan.courseScope === "all") return true;
+    return Array.isArray(plan.courseIds) && plan.courseIds.map(String).includes(String(courseId));
   }
 
   return { requireAuth, requestIdToken, verifyRequestSession, requireAdmin, enforceOperationRate, hasCourseAccess };
